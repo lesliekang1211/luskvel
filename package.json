@@ -4,9 +4,9 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "build": "go build -o bin/kernel.exe ./apps/kernel && tsc && vite build apps/desktop --base=./",
-    "start": "electron apps/desktop/main.cjs",
+    "start": "node scripts/desktop.cjs",
     "test": "go test ./... && node --test tests/*.test.cjs",
-    "smoke": "electron apps/desktop/main.cjs --smoke"
+    "smoke": "node scripts/desktop.cjs --smoke"
   },
   "dependencies": {
     "react": "19",

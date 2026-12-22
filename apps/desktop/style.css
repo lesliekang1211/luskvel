@@ -1,0 +1,73 @@
+body {
+  background: #f4f5f1;
+  color: #233b39;
+  font:
+    16px/1.7 "Microsoft YaHei",
+    sans-serif;
+}
+main {
+  max-width: 960px;
+  margin: 32px auto;
+  padding: 0 28px;
+}
+header,
+.panes {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+strong {
+  font: bold 26px Georgia;
+  margin-right: auto;
+}
+progress {
+  accent-color: #287967;
+  width: 90px;
+}
+button {
+  background: #176757;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 9px 20px;
+  cursor: pointer;
+}
+section {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 18px;
+  padding: 20px 24px;
+  background: white;
+  border: 1px solid #dae1df;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #52756d;
+}
+section button {
+  float: right;
+}
+textarea,
+.ProseMirror {
+  font: 18px/1.8 inherit;
+  color: #142b28;
+  overflow-wrap: anywhere;
+  min-height: 78px;
+}
+textarea {
+  margin-top: 14px;
+  width: 100%;
+  border: 0;
+  background: #f6f8f7;
+  padding: 12px;
+  box-sizing: border-box;
+  font:
+    16px/1.6 Consolas,
+    monospace;
+}
+.ProseMirror {
+  white-space: pre-wrap;
+  font-size: 18px;
+}
+pre {
+  white-space: pre-wrap;
+}

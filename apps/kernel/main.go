@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"database/sql"
+	"luskvel/internal/storage"
 	"luskvel/internal/transport"
 	"os"
 )
@@ -9,10 +12,20 @@ type object = map[string]any
 
 func main() {
 	ready := false
+	ctx := context.Background()
+	var db *sql.DB
+	defer func() {
+		if db != nil {
+			db.Close()
+		}
+	}()
 	for {
 		var q struct {
 			JSONRPC, Method, ID string
-			Params              struct{ Major, Format, MaxBytes int }
+			Params              struct {
+				Major, Format, MaxBytes int
+				storage.Note
+			}
 		}
 		if transport.Read(os.Stdin, &q) != nil {
 			return
@@ -25,12 +38,30 @@ func main() {
 		case q.Method == "system.hello":
 			ready = q.Params.Major == 1 && q.Params.Format == 1 && q.Params.MaxBytes == transport.Max
 			if ready {
-				r["result"] = object{"major": 1, "minor": 0, "format": 1, "maxBytes": transport.Max, "features": []string{}}
+				r["result"] = object{"major": 1, "minor": 0, "format": 1, "maxBytes": transport.Max, "features": []string{"doc.open", "doc.apply"}}
 			} else {
 				r["error"] = object{"code": -32001, "message": "version conflict"}
 			}
 		case !ready:
 			r["error"] = object{"code": -32002, "message": "hello required"}
+		case q.Method == "doc.open":
+			var e error
+			if db == nil {
+				db, e = storage.Open(ctx, os.Args[1])
+			}
+			if e == nil {
+				r["result"], e = storage.Load(ctx, db)
+			}
+			if e != nil {
+				delete(r, "result")
+				r["error"] = object{"code": -32004, "message": "open failed"}
+			}
+		case q.Method == "doc.apply":
+			if db == nil || storage.Save(ctx, db, q.Params.Note) != nil {
+				r["error"] = object{"code": -32005, "message": "save failed"}
+			} else {
+				r["result"] = q.Params.Rev + 1
+			}
 		default:
 			r["error"] = object{"code": -32601, "message": "unknown method"}
 		}

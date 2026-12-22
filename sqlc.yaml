@@ -1,0 +1,9 @@
+version: "2"
+sql:
+ - engine: sqlite
+   schema: migrations/local/001_notes.sql
+   queries: internal/storage/notes.sql
+   gen:
+     go:
+       package: queries
+       out: internal/storage/queries
