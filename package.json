@@ -6,7 +6,8 @@
     "build": "go build -o bin/kernel.exe ./apps/kernel && tsc && vite build apps/desktop --base=./",
     "start": "node scripts/desktop.cjs",
     "test": "go test ./... && node --test tests/*.test.cjs",
-    "smoke": "node scripts/desktop.cjs --smoke"
+    "smoke": "node scripts/desktop.cjs --smoke",
+    "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
   },
   "dependencies": {
     "react": "19",
