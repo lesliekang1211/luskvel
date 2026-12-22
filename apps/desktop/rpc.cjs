@@ -6,7 +6,7 @@ function frame(msg) {
   head.writeUInt32BE(body.length);
   return Buffer.concat([head, body]);
 }
-function connect(child) {
+function connect(child, notify = () => {}) {
   let buf = Buffer.alloc(0),
     seq = 0,
     closed = false;
@@ -35,10 +35,17 @@ function connect(child) {
         );
         buf = buf.subarray(size + 4);
         if (msg.jsonrpc !== "2.0") return stop();
+        if (msg.method === "doc.changed" && msg.id === undefined) {
+          notify(msg.params);
+          continue;
+        }
         const item = pending.get(msg.id);
         if (!item) continue;
         pending.delete(msg.id);
-        if (msg.error) item.reject(Error(msg.error.message));
+        if (msg.error)
+          item.reject(
+            Object.assign(Error(msg.error.message), { code: msg.error.code }),
+          );
         else item.resolve(msg.result);
       }
     } catch {

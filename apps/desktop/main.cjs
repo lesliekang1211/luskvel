@@ -11,42 +11,84 @@ const smoke = process.argv.includes("--smoke");
 app.setPath(
   "userData",
   smoke
-    ? fs.mkdtempSync(path.join(app.getPath("temp"), "luskvel-ui-"))
+    ? fs.mkdtempSync(path.join(app.getPath("temp"), "笔记 P1 "))
     : path.join(app.getPath("appData"), "Luskvel-P0"),
 );
 const file = path.resolve("apps/desktop/dist/index.html");
-const text = z.string().max(200000);
-const note = z.object({
-  rev: z.number().int().nonnegative(),
-  blocks: z.array(text).length(3),
+const id = z.uuidv7(),
+  parent = z.union([id, z.literal("")]),
+  text = z.string().max(400000),
+  rev = z.int().nonnegative();
+const entry = z.object({ id, parent, title: z.string().min(1).max(400), rev });
+const block = z.object({
+  id,
+  kind: z.enum(["heading", "paragraph", "formula", "python"]),
+  text,
 });
-let child, call;
+const note = entry.extend({ blocks: z.array(block).max(10000) });
+const move = z.object({ id, rev, target: parent, position: rev });
+const change = z.object({ seq: rev, ids: z.array(id) });
+let child, call, w;
 app.on("before-quit", () => child?.stdin.end());
+function trusted(frame) {
+  return (
+    frame &&
+    frame === w.webContents.mainFrame &&
+    frame.url === pathToFileURL(file).href
+  );
+}
+async function start() {
+  child = spawn(
+    "bin/kernel.exe",
+    [path.join(app.getPath("userData"), "workspace")],
+    { windowsHide: true },
+  );
+  call = connect(child, (event) => {
+    if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
+      w.webContents.send("doc.changed", change.parse(event));
+  });
+  const info = await call("system.hello", hello);
+  if (
+    info.major !== hello.major ||
+    info.format !== hello.format ||
+    info.maxBytes !== hello.maxBytes
+  )
+    throw Error("version");
+}
+function handle(method, input, output) {
+  ipcMain.handle(method, async (e, value) => {
+    if (e.sender !== w.webContents || !trusted(e.senderFrame))
+      throw Error("origin");
+    try {
+      const params = input.parse(value);
+      if (method === "run.start") {
+        const result = await dialog.showMessageBox(w, {
+          message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
+          detail: params.code,
+          buttons: ["取消", "运行"],
+          cancelId: 0,
+          defaultId: 0,
+        });
+        if (!result.response) return { value: "已取消" };
+      }
+      return { value: output.parse(await call(method, params)) };
+    } catch (err) {
+      return {
+        error: err.code ?? (err instanceof z.ZodError ? -32602 : -32004),
+      };
+    }
+  });
+}
 app
   .whenReady()
   .then(async () => {
-    const dir = smoke
-      ? fs.mkdtempSync(path.join(app.getPath("temp"), "笔记 P0 "))
-      : app.getPath("userData");
-    async function start() {
-      child = spawn("bin/kernel.exe", [path.join(dir, "prototype.db")], {
-        windowsHide: true,
-      });
-      call = connect(child);
-      const info = await call("system.hello", hello);
-      if (
-        info.major !== 1 ||
-        info.format !== 1 ||
-        info.maxBytes !== hello.maxBytes
-      )
-        throw Error("version");
-      console.log(process.versions.electron, process.versions.node, info);
-    }
     await start();
-    const w = new BrowserWindow({
-      width: 1050,
-      height: 850,
+    w = new BrowserWindow({
+      width: 1180,
+      height: 870,
+      minWidth: 820,
       show: !smoke,
+      autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
         sandbox: true,
@@ -56,37 +98,29 @@ app
     });
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     w.webContents.on("will-navigate", (e) => e.preventDefault());
-    function handle(method, fn) {
-      ipcMain.handle(method, (e, value) => {
-        if (
-          e.sender !== w.webContents ||
-          !e.senderFrame ||
-          e.senderFrame !== w.webContents.mainFrame ||
-          e.senderFrame.url !== pathToFileURL(file).href
-        )
-          throw Error("origin");
-        return fn(value);
-      });
-    }
-    handle("doc.open", async () => note.parse(await call("doc.open", {})));
-    handle("doc.apply", async (n) =>
-      z
-        .number()
-        .int()
-        .parse(await call("doc.apply", note.parse(n))),
+    handle(
+      "tree.list",
+      z.object({}),
+      z.object({ workspace: id, active: id, docs: z.array(entry) }),
     );
-    handle("run.start", async (value) => {
-      const code = text.parse(value);
-      const result = await dialog.showMessageBox(w, {
-        message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
-        detail: code,
-        buttons: ["取消", "运行"],
-        cancelId: 0,
-        defaultId: 0,
-      });
-      if (!result.response) return "已取消";
-      return text.parse(await call("run.start", { code }));
-    });
+    handle("doc.create", entry.pick({ parent: true, title: true }), id);
+    handle("doc.open", z.object({ id }), note);
+    handle(
+      "doc.apply",
+      entry.extend({
+        blocks: z.array(block.extend({ id: parent })).max(10000),
+      }),
+      note,
+    );
+    handle("doc.move", move, z.literal(true));
+    handle(
+      "block.move",
+      move
+        .omit({ position: true })
+        .extend({ target: id, targetRev: rev, block: id }),
+      z.literal(true),
+    );
+    handle("run.start", z.object({ id, code: text }), text);
     await w.loadFile(file);
     if (smoke) {
       await require("../../tests/editor.cjs")(w, async () => {
@@ -95,6 +129,7 @@ app
         await done;
         await start();
       });
+      await require("../../tests/tree.cjs")(w);
       app.quit();
     }
   })

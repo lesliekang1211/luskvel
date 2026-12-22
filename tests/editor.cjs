@@ -59,7 +59,7 @@ module.exports = async function smoke(w, killAndRestart) {
   await w.webContents.insertText("  % raw");
   const raw = await js("document.querySelectorAll('textarea')[1].value");
   assert(raw.includes("% raw"));
-  await js("document.querySelector('button').click()");
+  await js("document.querySelector('#save').click()");
   await wait("document.body.innerText.includes('已保存')");
   if (process.env.TEST_PYTHON) {
     const { dialog } = require("electron");

@@ -25,9 +25,9 @@ test("incompatible protocol blocks writes, interrupted child rejects calls", asy
   const child = spawn("bin/kernel.exe");
   t.after(() => child.kill());
   const call = connect(child);
-  await assert.rejects(call("system.hello", { ...hello, major: 2 }), /version/);
+  await assert.rejects(call("system.hello", { ...hello, major: 1 }), /version/);
   await assert.rejects(call("doc.apply", {}), /hello/);
-  assert.equal((await call("system.hello", hello)).major, 1);
+  assert.equal((await call("system.hello", hello)).major, 2);
   child.kill();
   await assert.rejects(call("system.hello", hello), /disconnect/);
 });

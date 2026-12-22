@@ -20,14 +20,15 @@ for (const missing of [true, false]) {
       t.after(() => child.stdin.end());
       const call = connect(child);
       await call("system.hello", hello);
-      const n = await call("doc.open", {});
-      const run = (code) => call("run.start", { code });
+      const { active: id } = await call("tree.list", {});
+      const n = await call("doc.open", { id });
+      const run = (code) => call("run.start", { id, code });
       if (missing) await assert.rejects(run("pass"), /python/);
       else {
         await run("x=7");
         assert.equal(await run("print(x)"), "7\n");
       }
-      assert.equal(await call("doc.apply", n), 1);
+      assert.equal((await call("doc.apply", n)).rev, 1);
     },
   );
 }

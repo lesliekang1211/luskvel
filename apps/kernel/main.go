@@ -3,80 +3,163 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"luskvel/internal/execution"
-	"luskvel/internal/storage"
 	"luskvel/internal/transport"
+	"luskvel/internal/workspace"
 	"os"
+	"path/filepath"
+	"sync"
 )
 
 type object = map[string]any
+type request struct {
+	JSONRPC, Method, ID string
+	Params              struct {
+		Major, Format, MaxBytes int
+		workspace.Document
+		Target, Block, Code string
+		TargetRev           int64
+		Position            int
+	}
+}
+type kernel struct {
+	store    *workspace.Store
+	sessions map[string]*execution.Session
+	busy     sync.Map
+	wg       sync.WaitGroup
+	out      sync.Mutex
+	seq      int
+}
 
+func (k *kernel) send(msg object) error {
+	k.out.Lock()
+	defer k.out.Unlock()
+	msg["jsonrpc"] = "2.0"
+	return transport.Write(os.Stdout, msg)
+}
+func (k *kernel) close() {
+	k.wg.Wait()
+	for _, s := range k.sessions {
+		s.Close()
+	}
+	if k.store != nil {
+		k.store.Close()
+	}
+}
+func failure(code int, message string) object { return object{"code": code, "message": message} }
+func classify(e error) object {
+	switch {
+	case errors.Is(e, workspace.ErrConflict):
+		return failure(-32001, "revision conflict")
+	case errors.Is(e, workspace.ErrInvalid):
+		return failure(-32602, "invalid params")
+	case errors.Is(e, workspace.ErrLocked):
+		return failure(-32004, "workspace locked")
+	case errors.Is(e, sql.ErrNoRows):
+		return failure(-32004, "missing document")
+	default:
+		return failure(-32005, "storage failure")
+	}
+}
+func (k *kernel) execute(q request, session *execution.Session) {
+	id := q.Params.ID
+	defer k.wg.Done()
+	value, e := session.Run(q.Params.Code)
+	k.busy.Delete(id)
+	if e != nil {
+		k.send(object{"id": q.ID, "error": failure(-32003, "python unavailable")})
+		return
+	}
+	k.send(object{"id": q.ID, "result": value})
+}
 func main() {
-	var session execution.Session
-	defer session.Close()
-	ready := false
 	ctx := context.Background()
-	var db *sql.DB
-	defer func() {
-		if db != nil {
-			db.Close()
-		}
-	}()
+	k := kernel{sessions: map[string]*execution.Session{}}
+	defer k.close()
+	ready := false
 	for {
-		var q struct {
-			JSONRPC, Method, ID string
-			Params              struct {
-				Major, Format, MaxBytes int
-				Code                    string
-				storage.Note
-			}
-		}
-		if transport.Read(os.Stdin, &q) != nil {
+		var q request
+		if transport.Read(os.Stdin, &q) != nil || q.JSONRPC != "2.0" || q.ID == "" {
 			return
 		}
-		r := object{"jsonrpc": "2.0", "id": q.ID}
-		if q.JSONRPC != "2.0" || q.ID == "" {
-			return
-		}
+		p := q.Params
+		r := object{"id": q.ID}
+		var changed []string
+		var e error
 		switch {
 		case q.Method == "system.hello":
-			ready = q.Params.Major == 1 && q.Params.Format == 1 && q.Params.MaxBytes == transport.Max
-			if ready {
-				r["result"] = object{"major": 1, "minor": 0, "format": 1, "maxBytes": transport.Max, "features": []string{"doc.open", "doc.apply", "run.start"}}
+			ready = p.Major == 2 && p.Format == 2 && p.MaxBytes == transport.Max
+			if !ready {
+				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["error"] = object{"code": -32001, "message": "version conflict"}
+				r["result"] = object{"major": 2, "minor": 0, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown"}}
 			}
 		case !ready:
-			r["error"] = object{"code": -32002, "message": "hello required"}
-		case q.Method == "run.start" && db != nil:
-			value, e := session.Run(q.Params.Code)
-			if e != nil {
-				r["error"] = object{"code": -32003, "message": "python unavailable"}
-			} else {
-				r["result"] = value
-			}
-		case q.Method == "doc.open" && len(os.Args) == 2:
-			var e error
-			if db == nil {
-				db, e = storage.Open(ctx, os.Args[1])
+			r["error"] = failure(-32002, "hello required")
+		case q.Method == "system.shutdown":
+			k.send(object{"id": q.ID, "result": true})
+			return
+		case q.Method == "tree.list" && len(os.Args) >= 2:
+			if k.store == nil {
+				root := os.Args[1]
+				k.store, e = workspace.Open(ctx, root, filepath.Join(filepath.Dir(root), "prototype.db"))
 			}
 			if e == nil {
-				r["result"], e = storage.Load(ctx, db)
+				r["result"], e = k.store.Tree(ctx)
 			}
-			if e != nil {
-				delete(r, "result")
-				r["error"] = object{"code": -32004, "message": "open failed"}
-			}
-		case q.Method == "doc.apply":
-			if db == nil || storage.Save(ctx, db, q.Params.Note) != nil {
-				r["error"] = object{"code": -32005, "message": "save failed"}
-			} else {
-				r["result"] = q.Params.Rev + 1
-			}
+		case k.store == nil:
+			r["error"] = failure(-32004, "workspace not open")
 		default:
-			r["error"] = object{"code": -32601, "message": "unknown method"}
+			m := workspace.Move{ID: p.ID, Rev: p.Rev, Target: p.Target, TargetRev: p.TargetRev, Position: p.Position, Block: p.Block}
+			switch q.Method {
+			case "doc.open":
+				r["result"], e = k.store.Select(ctx, p.ID)
+			case "doc.create":
+				var id string
+				id, e = k.store.Create(ctx, p.Parent, p.Title)
+				r["result"] = id
+				changed = []string{id}
+			case "doc.apply":
+				r["result"], e = k.store.Apply(ctx, p.Document)
+				changed = []string{p.ID}
+			case "doc.move":
+				e = k.store.MoveDoc(ctx, m)
+				r["result"] = true
+				changed = []string{p.ID}
+			case "block.move":
+				e = k.store.MoveBlock(ctx, m)
+				r["result"] = true
+				changed = []string{p.ID, p.Target}
+			case "run.start":
+				if _, e = k.store.Read(ctx, p.ID); e != nil {
+					break
+				}
+				if _, loaded := k.busy.LoadOrStore(p.ID, true); loaded {
+					r["error"] = failure(-32006, "session busy")
+					break
+				}
+				if k.sessions[p.ID] == nil {
+					k.sessions[p.ID] = &execution.Session{}
+				}
+				k.wg.Add(1)
+				go k.execute(q, k.sessions[p.ID])
+				continue
+			default:
+				r["error"] = failure(-32601, "unknown method")
+			}
 		}
-		if transport.Write(os.Stdout, r) != nil {
+		if e != nil {
+			delete(r, "result")
+			r["error"] = classify(e)
+		}
+		if e == nil && len(changed) > 0 {
+			k.seq++
+			if k.send(object{"method": "doc.changed", "params": object{"seq": k.seq, "ids": changed}}) != nil {
+				return
+			}
+		}
+		if k.send(r) != nil {
 			return
 		}
 	}

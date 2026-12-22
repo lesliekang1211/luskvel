@@ -9,70 +9,32 @@ import { keymap } from "@tiptap/pm/keymap";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./style.css";
-type Note = { rev: number; blocks: string[] };
-declare global {
-  interface Window {
-    notes: {
-      open(): Promise<Note>;
-      save(n: Note): Promise<number>;
-      run(code: string): Promise<string>;
-    };
-  }
-}
+import { Model, type Block, type Entry, type Kind } from "./model";
 const schema = getSchema([StarterKit]);
-function Progress() {
-  const [tick, set] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => set((x) => (x + 1) % 100), 50);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <label>
-      模拟进度 <progress value={tick} max={100} />
-    </label>
-  );
-}
-function Editor({ note }: { note: Note }) {
-  const [status, statusTo] = useState("已打开");
-  const [output, show] = useState("");
-  const [code, setCode] = useState(note.blocks[1]),
-    [tex, setTex] = useState(note.blocks[2]);
-  const panes = useRef<HTMLDivElement>(null),
-    math = useRef<HTMLDivElement>(null);
-  const version = useRef(0),
-    busy = useRef(false);
-  function edit(i: number, value: string) {
-    note.blocks[i] = value;
-    version.current++;
-    statusTo("未保存");
-  }
-  async function save() {
-    if (busy.current) return;
-    busy.current = true;
-    const v = version.current;
-    try {
-      note.rev = await window.notes.save(note);
-      if (v === version.current) statusTo("已保存 · " + note.rev);
-    } catch {
-      statusTo("保存失败，请保留本页并检查版本");
-    } finally {
-      busy.current = false;
-    }
-  }
-  useEffect(() => {
-    katex.render(tex, math.current!, {
-      throwOnError: false,
-      displayMode: true,
-      trust: false,
-      maxSize: 10,
-    });
-  }, [tex]);
+const names = {
+  paragraph: "正文",
+  heading: "标题",
+  python: "Python",
+  formula: "LaTeX",
+};
+function TextBlock({
+  block,
+  change,
+  save,
+  add,
+}: {
+  block: Block;
+  change: (s: string) => void;
+  save: () => void;
+  add: () => void;
+}) {
+  const panes = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const views: EditorView[] = [];
     const p = schema.node(
       "paragraph",
       null,
-      note.blocks[0] ? [schema.text(note.blocks[0])] : [],
+      block.text ? [schema.text(block.text)] : [],
     );
     const state = EditorState.create({
       doc: schema.node("doc", null, [p]),
@@ -86,12 +48,21 @@ function Editor({ note }: { note: Note }) {
             void save();
             return true;
           },
-          Enter: () => true,
+          Enter: () => {
+            add();
+            return true;
+          },
         }),
       ],
     });
     for (const el of panes.current!.children) {
       const view: EditorView = new EditorView(el, {
+        handlePaste(view, event) {
+          const plain = event.clipboardData?.getData("text/plain");
+          if (!plain) return false;
+          view.dispatch(view.state.tr.insertText(plain));
+          return true;
+        },
         state,
         dispatchTransaction(tr) {
           if (
@@ -110,65 +81,208 @@ function Editor({ note }: { note: Note }) {
               other.updateState(next.apply(next.tr.setSelection(selection)));
             }
           }
-          if (tr.docChanged) edit(0, next.doc.textContent);
+          if (tr.docChanged) change(next.doc.textContent);
         },
       });
       views.push(view);
     }
     return () => views.forEach((v) => v.destroy());
-  }, [note]);
+  }, [block.id]);
   return (
-    <main>
-      <header>
-        <strong>Luskvel</strong>
-        <Progress />
-        <span>{status}</span>
-        <button onClick={save}>保存</button>
-      </header>
-      <h1>光与能量</h1>
-      <div ref={panes} className="panes">
-        <section>正文 · 左</section>
-        <section>正文 · 右</section>
-      </div>
-      <section>
-        Python{" "}
-        <button
-          onClick={async () => {
-            show("运行中…");
-            try {
-              show(await window.notes.run(code));
-            } catch {
-              show("运行失败，请检查 Python 环境");
-            }
-          }}
-        >
+    <div ref={panes} className="panes">
+      <div />
+      <div />
+    </div>
+  );
+}
+function Source({ model: m, b }: { model: Model; b: Block }) {
+  const math = useRef<HTMLDivElement>(null);
+  const [result, show] = useState("");
+  useEffect(() => {
+    if (math.current)
+      katex.render(b.text, math.current, {
+        throwOnError: false,
+        displayMode: true,
+        trust: false,
+        maxSize: 10,
+      });
+  }, [b.text]);
+  async function run() {
+    if (!(await m.flush())) return;
+    const id = m.doc.id;
+    show("运行中…");
+    try {
+      show(await window.notes.run(id, b.text));
+    } catch {
+      show("运行失败，请检查 Python 环境或会话");
+    }
+  }
+  return (
+    <>
+      {b.kind === "python" && (
+        <button className="run" onClick={run}>
           在本机运行
         </button>
-        <textarea
-          value={code}
-          onChange={(e) => {
-            setCode(e.target.value);
-            edit(1, e.target.value);
-          }}
+      )}
+      <textarea
+        aria-label={names[b.kind]}
+        spellCheck={false}
+        value={b.text}
+        onChange={(e) => m.edit(b, e.target.value)}
+      />
+      {b.kind === "python" ? <pre>{result}</pre> : <div ref={math} />}
+    </>
+  );
+}
+function Tree({ m }: { m: Model }) {
+  const byParent = new Map<string, Entry[]>();
+  for (const d of m.docs) {
+    if (!byParent.has(d.parent)) byParent.set(d.parent, []);
+    byParent.get(d.parent)!.push(d);
+  }
+  function branch(parent: string): React.ReactNode {
+    return byParent.get(parent)?.map((d) => (
+      <div key={d.id}>
+        <button
+          data-doc={d.id}
+          aria-current={d.id === m.doc.id}
+          onClick={() => m.open(d.id)}
+        >
+          {d.title}
+        </button>
+        <div className="children">{branch(d.id)}</div>
+      </div>
+    ));
+  }
+  return (
+    <aside>
+      <strong>Luskvel</strong>
+      <p>本地笔记</p>
+      <button id="new" onClick={() => m.create("")}>
+        ＋ 新建文档
+      </button>
+      <nav>{branch("")}</nav>
+    </aside>
+  );
+}
+function Editor({ model: m }: { model: Model }) {
+  const [, render] = useState(0);
+  useEffect(() => {
+    m.render = () => render((n) => n + 1);
+    const off = window.notes.subscribe(() => void m.refresh());
+    return () => {
+      off();
+      m.render = () => {};
+    };
+  }, [m]);
+  const d = m.doc;
+  const siblings = m.docs.filter((x) => x.parent === d.parent);
+  const index = siblings.findIndex((x) => x.id === d.id);
+  const choices = m.docs
+    .filter((x) => x.id !== d.id)
+    .map((x) => (
+      <option key={x.id} value={x.id}>
+        {x.title}
+      </option>
+    ));
+  return (
+    <div className="layout" inert={m.locked}>
+      <Tree m={m} />
+      <main>
+        <header>
+          <span role="status">{m.status}</span>
+          <button className="primary" id="save" onClick={() => m.flush()}>
+            保存
+          </button>
+        </header>
+        <input
+          className="title"
+          aria-label="文档标题"
+          maxLength={200}
+          value={d.title}
+          onChange={(e) => m.rename(e.target.value)}
         />
-        <pre>{output}</pre>
-      </section>
-      <section>
-        LaTeX
-        <textarea
-          value={tex}
-          onChange={(e) => {
-            setTex(e.target.value);
-            edit(2, e.target.value);
-          }}
-        />
-        <div ref={math} />
-      </section>
-    </main>
+        <div className="tools">
+          <button id="child" onClick={() => m.create(d.id)}>
+            ＋ 子文档
+          </button>
+          <button
+            disabled={index <= 0}
+            onClick={() => m.moveDoc(d.parent, index - 1)}
+          >
+            文档上移
+          </button>
+          <button
+            disabled={index >= siblings.length - 1}
+            onClick={() => m.moveDoc(d.parent, index + 1)}
+          >
+            文档下移
+          </button>
+          <select
+            aria-label="更改上级"
+            value={d.parent}
+            onChange={(e) => m.moveDoc(e.target.value, 0)}
+          >
+            <option value="">笔记本根目录</option>
+            {choices}
+          </select>
+        </div>
+        <div className="legend">正文左右同步编辑</div>
+        {d.blocks.map((b, i) => (
+          <section className={b.kind} key={b.id} data-block={b.id}>
+            <div className="tools">
+              <b>{names[b.kind]}</b>
+              <button
+                aria-label="块上移"
+                disabled={!i}
+                onClick={() => m.shift(i, -1)}
+              >
+                ↑
+              </button>
+              <button
+                aria-label="块下移"
+                disabled={i === d.blocks.length - 1}
+                onClick={() => m.shift(i, 1)}
+              >
+                ↓
+              </button>
+              <select
+                aria-label="移动块"
+                value=""
+                onChange={(e) => m.moveBlock(b, e.target.value)}
+              >
+                <option value="" disabled>
+                  移动到…
+                </option>
+                {choices}
+              </select>
+            </div>
+            {b.kind === "paragraph" || b.kind === "heading" ? (
+              <TextBlock
+                block={b}
+                change={(v) => m.edit(b, v)}
+                save={() => m.flush()}
+                add={() => m.add("paragraph", b.id)}
+              />
+            ) : (
+              <Source model={m} b={b} />
+            )}
+          </section>
+        ))}
+        <footer>
+          {(Object.keys(names) as Kind[]).map((kind) => (
+            <button key={kind} data-add={kind} onClick={() => m.add(kind)}>
+              ＋ {names[kind]}
+            </button>
+          ))}
+        </footer>
+      </main>
+    </div>
   );
 }
 const root = createRoot(document.getElementById("root")!);
-window.notes
-  .open()
-  .then((note) => root.render(<Editor note={note} />))
-  .catch(() => root.render("打开失败，原库已保留。"));
+Model.start()
+  .then((model) => root.render(<Editor model={model} />))
+  .catch(() =>
+    root.render("打开失败，请检查工作空间是否被占用或原库能否读取。"),
+  );
