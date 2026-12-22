@@ -14,7 +14,7 @@ for (const phase of sdk ? ["init", "reload"] : ["desktop"]) {
     sdk
       ? ["tests/browser.cjs", profile, phase]
       : ["apps/desktop/main.cjs", ...process.argv.slice(2)],
-    { stdio: "inherit", windowsHide: true },
+    { stdio: "inherit", windowsHide: sdk || process.argv.includes("--smoke") },
   );
   if (result.status !== 0) {
     process.exitCode = result.status ?? 1;
