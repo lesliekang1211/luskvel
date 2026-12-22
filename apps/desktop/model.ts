@@ -6,6 +6,7 @@ type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
     notes: {
+      onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
       tree(): Promise<{ active: string; docs: Entry[] }>;
       create(parent: string, title: string): Promise<string>;
       open(id: string): Promise<Note>;
@@ -50,8 +51,49 @@ export class Model {
     this.status = s;
     this.render();
   }
+  private idle?: number;
+  private deadline?: number;
+  private retry?: number;
+  private attempts = 0;
+  private composing = false;
+  draining = false;
+  private clearTimers() {
+    window.clearTimeout(this.idle);
+    window.clearTimeout(this.deadline);
+    window.clearTimeout(this.retry);
+    this.deadline = undefined;
+  }
+  private schedule() {
+    if (this.composing || this.edits === this.saved) return;
+    window.clearTimeout(this.idle);
+    this.idle = window.setTimeout(() => void this.flush(), 500);
+    this.deadline ??= window.setTimeout(() => void this.flush(), 2000);
+  }
+  composition(active: boolean) {
+    this.composing = active;
+    if (active) this.clearTimers();
+    else this.schedule();
+  }
+  async drain() {
+    if (this.composing || this.locked) {
+      this.report(this.composing ? "请先完成输入法选词" : "请等待当前操作完成");
+      return false;
+    }
+    this.draining = true;
+    this.render();
+    const ok = await this.flush();
+    if (!ok) this.resume();
+    return ok;
+  }
+  resume() {
+    this.draining = false;
+    this.render();
+  }
   private dirty() {
+    window.clearTimeout(this.retry);
+    this.attempts = 0;
     this.edits++;
+    this.schedule();
     this.report("未保存");
   }
   edit(b: Block, text: string) {
@@ -76,7 +118,10 @@ export class Model {
     return false;
   }
   async flush(): Promise<boolean> {
+    if (this.composing) return false;
+    this.clearTimers();
     while (this.edits !== this.saved) {
+      if (this.composing) return false;
       if (!this.writing) {
         const version = this.edits;
         this.writing = api
@@ -87,10 +132,23 @@ export class Model {
               this.doc.blocks[i].id = b.id;
             });
             this.saved = version;
+            this.attempts = 0;
             if (version === this.edits) this.report("已保存 · " + d.rev);
             return true;
           })
-          .catch((e) => this.failed(e))
+          .catch((e) => {
+            if (
+              String(e).includes("-32005") &&
+              this.attempts < 3 &&
+              !this.composing
+            ) {
+              this.retry = window.setTimeout(
+                () => void this.flush(),
+                1000 * 2 ** this.attempts++,
+              );
+            }
+            return this.failed(e);
+          })
           .finally(() => {
             this.writing = undefined;
           });
@@ -100,7 +158,7 @@ export class Model {
     return true;
   }
   private async structure(action: () => Promise<void>) {
-    if (this.locked) return;
+    if (this.locked || this.draining || this.composing) return;
     this.locked = true;
     this.render();
     try {

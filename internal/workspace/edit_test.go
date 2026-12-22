@@ -3,9 +3,40 @@ package workspace
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
+func TestDiskFull(t *testing.T) {
+	ctx := t.Context()
+	s, e := Open(ctx, t.TempDir(), "")
+	check(t, e)
+	defer s.Close()
+	tree, e := s.Tree(ctx)
+	check(t, e)
+	doc, e := s.Read(ctx, tree.Active)
+	check(t, e)
+	before := doc.Blocks[0].Text
+	_, e = s.db.Exec("PRAGMA max_page_count=1")
+	check(t, e)
+	doc.Blocks[0].Text = strings.Repeat("测", 100000)
+	var full interface{ Code() int }
+	if _, e = s.Apply(ctx, doc); !errors.As(e, &full) || full.Code() != 13 {
+		t.Fatalf("expected SQLITE_FULL, got %v", e)
+	}
+	restored, e := s.Read(ctx, doc.ID)
+	check(t, e)
+	if restored.Rev != doc.Rev || restored.Blocks[0].Text != before {
+		t.Fatal("partial write")
+	}
+	_, e = s.db.Exec("PRAGMA max_page_count=100000")
+	check(t, e)
+	saved, e := s.Apply(ctx, doc)
+	check(t, e)
+	if saved.Rev != doc.Rev+1 {
+		t.Fatal("retry")
+	}
+}
 func TestOperations(t *testing.T) {
 	ctx := t.Context()
 	s, e := Open(ctx, t.TempDir(), "")

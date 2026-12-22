@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"context"
 	"errors"
 	"io"
 	"luskvel/internal/transport"
@@ -28,7 +29,7 @@ func (s *Session) Close() {
 	timer.Stop()
 	s.cmd = nil
 }
-func (s *Session) Run(code string) (string, error) {
+func (s *Session) Run(ctx context.Context, code string) (string, error) {
 	if s.cmd == nil {
 		python := os.Getenv("LUSKVEL_PYTHON")
 		if python == "" {
@@ -49,6 +50,9 @@ func (s *Session) Run(code string) (string, error) {
 		}
 		s.cmd = cmd
 	}
+	input := s.input
+	stop := context.AfterFunc(ctx, func() { input.Close() })
+	defer stop()
 	s.seq++
 	id := strconv.Itoa(s.seq)
 	req := map[string]any{"jsonrpc": "2.0", "id": id, "method": "kernel.execute", "params": map[string]string{"code": code}}

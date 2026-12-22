@@ -12,6 +12,24 @@ contextBridge.exposeInMainWorld("notes", {
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),
   run: (id, code) => invoke("run.start", { id, code }),
+  onDrain: (fn, resume) => {
+    const drain = async (_, token) => {
+      let ok = false;
+      try {
+        ok = await fn();
+      } finally {
+        ipcRenderer.send("drain.reply", token, ok);
+      }
+    };
+    const release = () => resume();
+    ipcRenderer.on("drain", drain);
+    ipcRenderer.on("resume", release);
+    ipcRenderer.send("editor.ready");
+    return () => {
+      ipcRenderer.removeListener("drain", drain);
+      ipcRenderer.removeListener("resume", release);
+    };
+  },
   subscribe: (fn) => {
     const listener = (_, event) => fn(event);
     ipcRenderer.on("doc.changed", listener);

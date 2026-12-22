@@ -1,8 +1,13 @@
-# Luskvel · Windows 开发原型
+# Luskvel · Windows 离线开发版
 
-当前版本可离线编辑一篇合成笔记。正文有两个视图，Python 和 LaTeX 各有一个源码框。点击「保存」并等到显示修订号再关闭。当前没有自动保存和退出保护。运行代码需要本机确认，代码具备当前账户权限。请只用合成数据和可信代码。
+本机已经构建。打开项目根目录，运行 `pnpm start`。也可运行 `node scripts/desktop.cjs --manual-test` 试用独立的临时配置，该模式关窗直接退出。
 
-本机已经构建。项目根目录执行 `pnpm start`。数据位于 `%APPDATA%\Luskvel-P0\prototype.db`。测试使用独立临时目录。
+- 左栏创建文档，正文上方创建子文档、修改标题或更换上级。块可以上下重排或移动至另一篇文档。左右正文同步，Enter 在当前块后新增段落。
+- 停笔 500 ms 或持续输入 2 秒发起本地保存。Ctrl+S 立即保存。失败时保留输入，检查状态栏并重试。运行 Python 前会显示代码和权限提示，仅确认可信代码。
+- 默认关窗保存并隐藏到托盘。点击托盘图标恢复，在右键菜单完全退出。菜单另有直接退出和登录启动开关，默认不主动注册自启。
+- 工作空间在 `%APPDATA%\Luskvel-P0\workspace`，主库为 workspace.db。首次初始化会只读导入上一级 prototype.db，保留旧文件。旧原型后续修改不会再次导入，请勿同时编辑两个版本。
+
+当前适合用合成数据验证。P2 才接入完整历史、回收站和备份，P0 加密实验没有接入工作空间。
 
 ## 从源码复现
 
@@ -33,4 +38,4 @@ go test -count=1 -v ./internal/storage
 
 不设置 TEST_PYTHON 时跳过真实 Python 桥测试。pnpm smoke 用隐藏窗口测试保存、杀内核和重开。pnpm sdk 构建浏览器验证页，生成含合成恢复材料的本地夹具，禁止部署该目录。可用 `go run ./apps/server` 测试回环地址上的 /api/health。`./scripts/probe.ps1` 会联网探测三个供应商公开页面。
 
-[实测、限制与待办](docs/p0-evidence.md) · [路线图](docs/12-roadmap.md) · [设计索引](docs/README.md)
+[P1 实测与限制](docs/p1-evidence.md) · [P0 原型记录](docs/p0-evidence.md) · [路线图](docs/12-roadmap.md) · [设计索引](docs/README.md)

@@ -21,37 +21,41 @@ function connect(child, notify = () => {}) {
   }
   child.once("error", stop).once("exit", stop);
   child.stdin.on("error", stop);
-  child.stdout.on("end", stop).on("data", (chunk) => {
-    try {
-      buf = Buffer.concat([buf, chunk]);
-      while (buf.length >= 4) {
-        const size = buf.readUInt32BE();
-        if (!size || size > max) return stop();
-        if (buf.length < 4 + size) return;
-        const msg = JSON.parse(
-          new TextDecoder("utf8", { fatal: true }).decode(
-            buf.subarray(4, size + 4),
-          ),
-        );
-        buf = buf.subarray(size + 4);
-        if (msg.jsonrpc !== "2.0") return stop();
-        if (msg.method === "doc.changed" && msg.id === undefined) {
-          notify(msg.params);
-          continue;
-        }
-        const item = pending.get(msg.id);
-        if (!item) continue;
-        pending.delete(msg.id);
-        if (msg.error)
-          item.reject(
-            Object.assign(Error(msg.error.message), { code: msg.error.code }),
+  child.stdout
+    .on("end", () => {
+      if (pending.size) stop();
+    })
+    .on("data", (chunk) => {
+      try {
+        buf = Buffer.concat([buf, chunk]);
+        while (buf.length >= 4) {
+          const size = buf.readUInt32BE();
+          if (!size || size > max) return stop();
+          if (buf.length < 4 + size) return;
+          const msg = JSON.parse(
+            new TextDecoder("utf8", { fatal: true }).decode(
+              buf.subarray(4, size + 4),
+            ),
           );
-        else item.resolve(msg.result);
+          buf = buf.subarray(size + 4);
+          if (msg.jsonrpc !== "2.0") return stop();
+          if (msg.method === "doc.changed" && msg.id === undefined) {
+            notify(msg.params);
+            continue;
+          }
+          const item = pending.get(msg.id);
+          if (!item) continue;
+          pending.delete(msg.id);
+          if (msg.error)
+            item.reject(
+              Object.assign(Error(msg.error.message), { code: msg.error.code }),
+            );
+          else item.resolve(msg.result);
+        }
+      } catch {
+        stop();
       }
-    } catch {
-      stop();
-    }
-  });
+    });
   return (method, params) =>
     new Promise((resolve, reject) => {
       if (closed || pending.size >= 64)

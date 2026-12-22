@@ -7,13 +7,17 @@ const path = require("node:path"),
 const { z } = require("zod");
 const { connect } = require("./rpc.cjs");
 const hello = require("../../contracts/jsonrpc/hello.json");
+const manual = process.argv.includes("--manual-test");
 const smoke = process.argv.includes("--smoke");
 app.setPath(
   "userData",
-  smoke
+  smoke || manual
     ? fs.mkdtempSync(path.join(app.getPath("temp"), "笔记 P1 "))
     : path.join(app.getPath("appData"), "Luskvel-P0"),
 );
+if (manual)
+  fs.writeFileSync(path.join(app.getPath("userData"), "exit-on-close"), "1");
+process.chdir(path.resolve(__dirname, "../.."));
 const file = path.resolve("apps/desktop/dist/index.html");
 const id = z.uuidv7(),
   parent = z.union([id, z.literal("")]),
@@ -29,7 +33,16 @@ const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
 const change = z.object({ seq: rev, ids: z.array(id) });
 let child, call, w;
-app.on("before-quit", () => child?.stdin.end());
+let runs = 0;
+async function shutdown(mode) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const done = once(child, "exit");
+  await call("system.shutdown", { target: mode });
+  const [code] = await done;
+  if (code !== 0) throw Error("kernel exit");
+  if (smoke) require("../../tests/verify-exit.cjs")(app.getPath("userData"));
+  console.log("PASS orderly kernel exit");
+}
 function trusted(frame) {
   return (
     frame &&
@@ -71,7 +84,12 @@ function handle(method, input, output) {
         });
         if (!result.response) return { value: "已取消" };
       }
-      return { value: output.parse(await call(method, params)) };
+      if (method === "run.start") runs++;
+      try {
+        return { value: output.parse(await call(method, params)) };
+      } finally {
+        if (method === "run.start") runs--;
+      }
     } catch (err) {
       return {
         error: err.code ?? (err instanceof z.ZodError ? -32602 : -32004),
@@ -79,62 +97,77 @@ function handle(method, input, output) {
     }
   });
 }
-app
-  .whenReady()
-  .then(async () => {
-    await start();
-    w = new BrowserWindow({
-      width: 1180,
-      height: 870,
-      minWidth: 820,
-      show: !smoke,
-      autoHideMenuBar: true,
-      webPreferences: {
-        preload: path.join(__dirname, "preload.cjs"),
-        sandbox: true,
-        nodeIntegration: false,
-        contextIsolation: true,
-      },
-    });
-    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    w.webContents.on("will-navigate", (e) => e.preventDefault());
-    handle(
-      "tree.list",
-      z.object({}),
-      z.object({ workspace: id, active: id, docs: z.array(entry) }),
-    );
-    handle("doc.create", entry.pick({ parent: true, title: true }), id);
-    handle("doc.open", z.object({ id }), note);
-    handle(
-      "doc.apply",
-      entry.extend({
-        blocks: z.array(block.extend({ id: parent })).max(10000),
-      }),
-      note,
-    );
-    handle("doc.move", move, z.literal(true));
-    handle(
-      "block.move",
-      move
-        .omit({ position: true })
-        .extend({ target: id, targetRev: rev, block: id }),
-      z.literal(true),
-    );
-    handle("run.start", z.object({ id, code: text }), text);
-    await w.loadFile(file);
-    if (smoke) {
-      await require("../../tests/editor.cjs")(w, async () => {
-        const done = once(child, "exit");
-        child.kill();
-        await done;
-        await start();
+if (!app.requestSingleInstanceLock()) app.quit();
+else
+  app
+    .whenReady()
+    .then(async () => {
+      await start();
+      w = new BrowserWindow({
+        width: 1180,
+        height: 870,
+        minWidth: 820,
+        show: !smoke,
+        autoHideMenuBar: true,
+        webPreferences: {
+          preload: path.join(__dirname, "preload.cjs"),
+          sandbox: true,
+          backgroundThrottling: false,
+          nodeIntegration: false,
+          contextIsolation: true,
+        },
       });
-      await require("../../tests/tree.cjs")(w);
-      app.quit();
-    }
-  })
-  .catch((e) => {
-    console.error(e.message);
-    child?.stdin.end();
-    app.exit(1);
-  });
+      w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+      w.webContents.on("will-navigate", (e) => e.preventDefault());
+      handle(
+        "tree.list",
+        z.object({}),
+        z.object({ workspace: id, active: id, docs: z.array(entry) }),
+      );
+      handle("doc.create", entry.pick({ parent: true, title: true }), id);
+      handle("doc.open", z.object({ id }), note);
+      handle(
+        "doc.apply",
+        entry.extend({
+          blocks: z.array(block.extend({ id: parent })).max(10000),
+        }),
+        note,
+      );
+      handle("doc.move", move, z.literal(true));
+      handle(
+        "block.move",
+        move
+          .omit({ position: true })
+          .extend({ target: id, targetRev: rev, block: id }),
+        z.literal(true),
+      );
+      handle("run.start", z.object({ id, code: text }), text);
+      const lifecycle = require("./lifecycle.cjs")(w, {
+        trusted,
+        shutdown,
+        running: () => runs > 0,
+        smoke,
+      });
+      await w.loadFile(file);
+      if (manual) w.setTitle("Luskvel · P1 手动测试");
+      if (smoke) {
+        await require("../../tests/editor.cjs")(w, async () => {
+          const done = once(child, "exit");
+          child.kill();
+          await done;
+          await start();
+        });
+        await require("../../tests/tree.cjs")(w);
+        await require("../../tests/lifecycle.cjs")(
+          w,
+          lifecycle,
+          app.getPath("userData"),
+        );
+        if (!(await lifecycle.close(true))) throw Error("quit vetoed");
+      }
+    })
+    .catch((e) => {
+      console.error(e.message);
+      child?.stdin.end();
+      app.exit(1);
+    });

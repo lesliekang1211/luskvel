@@ -113,6 +113,7 @@ function Source({ model: m, b }: { model: Model; b: Block }) {
     show("运行中…");
     try {
       show(await window.notes.run(id, b.text));
+      if (m.doc.id === id) await m.flush();
     } catch {
       show("运行失败，请检查 Python 环境或会话");
     }
@@ -169,9 +170,22 @@ function Editor({ model: m }: { model: Model }) {
   const [, render] = useState(0);
   useEffect(() => {
     m.render = () => render((n) => n + 1);
+    const drain = window.notes.onDrain(
+      () => m.drain(),
+      () => m.resume(),
+    );
+    const key = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!e.isComposing) void m.flush();
+      }
+    };
+    window.addEventListener("keydown", key, true);
     const off = window.notes.subscribe(() => void m.refresh());
     return () => {
       off();
+      drain();
+      window.removeEventListener("keydown", key, true);
       m.render = () => {};
     };
   }, [m]);
@@ -186,13 +200,18 @@ function Editor({ model: m }: { model: Model }) {
       </option>
     ));
   return (
-    <div className="layout" inert={m.locked}>
+    <div
+      className="layout"
+      inert={m.locked || m.draining}
+      onCompositionStartCapture={() => m.composition(true)}
+      onCompositionEndCapture={() => m.composition(false)}
+    >
       <Tree m={m} />
       <main>
         <header>
           <span role="status">{m.status}</span>
           <button className="primary" id="save" onClick={() => m.flush()}>
-            保存
+            {m.status.includes("保存失败") ? "重试保存" : "保存"}
           </button>
         </header>
         <input

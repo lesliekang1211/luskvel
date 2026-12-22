@@ -27,6 +27,7 @@ type kernel struct {
 	store    *workspace.Store
 	sessions map[string]*execution.Session
 	busy     sync.Map
+	cancel   context.CancelFunc
 	wg       sync.WaitGroup
 	out      sync.Mutex
 	seq      int
@@ -39,6 +40,7 @@ func (k *kernel) send(msg object) error {
 	return transport.Write(os.Stdout, msg)
 }
 func (k *kernel) close() {
+	k.cancel()
 	k.wg.Wait()
 	for _, s := range k.sessions {
 		s.Close()
@@ -62,10 +64,10 @@ func classify(e error) object {
 		return failure(-32005, "storage failure")
 	}
 }
-func (k *kernel) execute(q request, session *execution.Session) {
+func (k *kernel) execute(ctx context.Context, q request, session *execution.Session) {
 	id := q.Params.ID
 	defer k.wg.Done()
-	value, e := session.Run(q.Params.Code)
+	value, e := session.Run(ctx, q.Params.Code)
 	k.busy.Delete(id)
 	if e != nil {
 		k.send(object{"id": q.ID, "error": failure(-32003, "python unavailable")})
@@ -75,7 +77,8 @@ func (k *kernel) execute(q request, session *execution.Session) {
 }
 func main() {
 	ctx := context.Background()
-	k := kernel{sessions: map[string]*execution.Session{}}
+	runCtx, cancel := context.WithCancel(ctx)
+	k := kernel{cancel: cancel, sessions: map[string]*execution.Session{}}
 	defer k.close()
 	ready := false
 	for {
@@ -98,6 +101,9 @@ func main() {
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
 		case q.Method == "system.shutdown":
+			if p.Target == "wait" {
+				k.wg.Wait()
+			}
 			k.send(object{"id": q.ID, "result": true})
 			return
 		case q.Method == "tree.list" && len(os.Args) >= 2:
@@ -143,7 +149,7 @@ func main() {
 					k.sessions[p.ID] = &execution.Session{}
 				}
 				k.wg.Add(1)
-				go k.execute(q, k.sessions[p.ID])
+				go k.execute(runCtx, q, k.sessions[p.ID])
 				continue
 			default:
 				r["error"] = failure(-32601, "unknown method")
