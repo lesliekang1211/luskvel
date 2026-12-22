@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"luskvel/internal/execution"
 	"luskvel/internal/storage"
 	"luskvel/internal/transport"
 	"os"
@@ -11,6 +12,8 @@ import (
 type object = map[string]any
 
 func main() {
+	var session execution.Session
+	defer session.Close()
 	ready := false
 	ctx := context.Background()
 	var db *sql.DB
@@ -24,6 +27,7 @@ func main() {
 			JSONRPC, Method, ID string
 			Params              struct {
 				Major, Format, MaxBytes int
+				Code                    string
 				storage.Note
 			}
 		}
@@ -38,13 +42,20 @@ func main() {
 		case q.Method == "system.hello":
 			ready = q.Params.Major == 1 && q.Params.Format == 1 && q.Params.MaxBytes == transport.Max
 			if ready {
-				r["result"] = object{"major": 1, "minor": 0, "format": 1, "maxBytes": transport.Max, "features": []string{"doc.open", "doc.apply"}}
+				r["result"] = object{"major": 1, "minor": 0, "format": 1, "maxBytes": transport.Max, "features": []string{"doc.open", "doc.apply", "run.start"}}
 			} else {
 				r["error"] = object{"code": -32001, "message": "version conflict"}
 			}
 		case !ready:
 			r["error"] = object{"code": -32002, "message": "hello required"}
-		case q.Method == "doc.open":
+		case q.Method == "run.start" && db != nil:
+			value, e := session.Run(q.Params.Code)
+			if e != nil {
+				r["error"] = object{"code": -32003, "message": "python unavailable"}
+			} else {
+				r["result"] = value
+			}
+		case q.Method == "doc.open" && len(os.Args) == 2:
 			var e error
 			if db == nil {
 				db, e = storage.Open(ctx, os.Args[1])

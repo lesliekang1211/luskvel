@@ -1,0 +1,2 @@
+jupyter_client==8.10.0
+ipykernel==7.3.0
