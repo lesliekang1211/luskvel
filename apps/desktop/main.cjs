@@ -8,6 +8,12 @@ const { z } = require("zod");
 const { connect } = require("./rpc.cjs");
 const hello = require("../../contracts/jsonrpc/hello.json");
 const smoke = process.argv.includes("--smoke");
+app.setPath(
+  "userData",
+  smoke
+    ? fs.mkdtempSync(path.join(app.getPath("temp"), "luskvel-ui-"))
+    : path.join(app.getPath("appData"), "Luskvel-P0"),
+);
 const file = path.resolve("apps/desktop/dist/index.html");
 const text = z.string().max(200000);
 const note = z.object({

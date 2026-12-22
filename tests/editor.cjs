@@ -26,7 +26,23 @@ module.exports = async function smoke(w, killAndRestart) {
   await wait(
     "!document.querySelector('.ProseMirror').innerText.includes('实验')",
   );
-  await w.webContents.insertText("重开");
+  await js("document.querySelectorAll('.ProseMirror')[1].focus()");
+  const cdp = w.webContents.debugger;
+  cdp.attach();
+  await cdp.sendCommand("Input.imeSetComposition", {
+    text: "chongkai",
+    selectionStart: 8,
+    selectionEnd: 8,
+  });
+  await wait(
+    "document.querySelectorAll('.ProseMirror')[1].innerText.includes('chongkai')",
+  );
+  await new Promise((r) => setTimeout(r, 200));
+  await cdp.sendCommand("Input.insertText", { text: "重开" });
+  cdp.detach();
+  await wait(
+    "Array.from(document.querySelectorAll('.ProseMirror')).every(p=>p.innerText.includes('重开')&&!p.innerText.includes('chongkai'))",
+  );
   await js("document.querySelectorAll('textarea')[1].focus()");
   await w.webContents.insertText("  % raw");
   const raw = await js("document.querySelectorAll('textarea')[1].value");

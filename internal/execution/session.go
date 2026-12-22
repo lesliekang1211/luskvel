@@ -22,7 +22,8 @@ func (s *Session) Close() {
 		return
 	}
 	s.input.Close()
-	timer := time.AfterFunc(6*time.Second, func() { s.cmd.Process.Kill() })
+	cmd := s.cmd
+	timer := time.AfterFunc(6*time.Second, func() { cmd.Process.Kill() })
 	s.cmd.Wait()
 	timer.Stop()
 	s.cmd = nil
