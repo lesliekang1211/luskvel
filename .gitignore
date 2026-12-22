@@ -1,0 +1,41 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.vercel/
+*.local.toml
+*.pem
+*.key
+*.pfx
+
+# Desktop and web dependencies, builds, and test output
+node_modules/
+.pnpm-store/
+dist/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Go and Python build products
+/bin/
+*.exe
+*.test
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime data and personal notes
+/userdata/
+/backups/
+*.sqlite
+*.sqlite3
+*.db
+*-wal
+*-shm
+*.log
+Thumbs.db
+.DS_Store
