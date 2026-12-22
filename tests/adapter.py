@@ -51,5 +51,3 @@ with tempfile.TemporaryDirectory(prefix="文档 环境 ") as folder:
             assert p.wait(timeout=15) == 0
     assert not any(k.is_running() for k in kernels)
     print("PASS Unicode interpreter, isolated variables, interruption, busy EOF, kernel PID cleanup")
-
-
