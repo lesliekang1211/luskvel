@@ -1,0 +1,28 @@
+{
+  "name": "luskvel",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "go build -o bin/kernel.exe ./apps/kernel && tsc && vite build apps/desktop --base=./",
+    "start": "electron apps/desktop/main.cjs",
+    "test": "go test ./... && node --test tests/*.test.cjs",
+    "smoke": "electron apps/desktop/main.cjs --smoke"
+  },
+  "dependencies": {
+    "react": "19",
+    "react-dom": "19",
+    "@tiptap/core": "3",
+    "@tiptap/starter-kit": "3",
+    "@tiptap/pm": "3",
+    "katex": "0.16",
+    "zod": "4"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "vite": "8",
+    "typescript": "6",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "prettier": "3"
+  }
+}
