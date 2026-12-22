@@ -29,6 +29,18 @@ module.exports = async function smoke(w, killAndRestart) {
   await js("document.querySelectorAll('.ProseMirror')[1].focus()");
   const cdp = w.webContents.debugger;
   cdp.attach();
+  const compose = (text) =>
+    cdp.sendCommand("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  await compose("quxiao");
+  await wait(
+    "document.querySelectorAll('.ProseMirror')[1].innerText.includes('quxiao')",
+  );
+  await compose("");
+  await wait("!document.body.innerText.includes('quxiao')");
   await cdp.sendCommand("Input.imeSetComposition", {
     text: "chongkai",
     selectionStart: 8,
@@ -49,6 +61,29 @@ module.exports = async function smoke(w, killAndRestart) {
   assert(raw.includes("% raw"));
   await js("document.querySelector('button').click()");
   await wait("document.body.innerText.includes('已保存')");
+  if (process.env.TEST_PYTHON) {
+    const { dialog } = require("electron");
+    const original = dialog.showMessageBox;
+    try {
+      for (const response of [0, 1]) {
+        dialog.showMessageBox = async (_, options) => {
+          assert.equal(options.detail, "print(sum(range(10)))");
+          assert.equal(options.defaultId, 0);
+          return { response };
+        };
+        await js(
+          "Array.from(document.querySelectorAll('button')).find(b=>b.innerText==='在本机运行').click()",
+        );
+        await wait(
+          "document.querySelector('pre').innerText.trim()===" +
+            JSON.stringify(response ? "45" : "已取消"),
+        );
+      }
+      console.log("PASS synthetic cancel/confirm, Python output");
+    } finally {
+      dialog.showMessageBox = original;
+    }
+  }
   await killAndRestart();
   await w.loadFile(
     require("node:path").resolve("apps/desktop/dist/index.html"),

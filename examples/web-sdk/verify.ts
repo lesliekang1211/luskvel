@@ -60,6 +60,22 @@ async function verify() {
       () => true,
     ),
   );
+  attempts = 0;
+  check(
+    await loadPacket(async () => {
+      attempts++;
+      throw new TypeError("offline");
+    }).then(
+      () => false,
+      () => attempts === 3,
+    ),
+  );
+  check(
+    await searchIndex({ ...packet, Data: packet.Data.slice(0, -8) }, key).then(
+      () => false,
+      () => true,
+    ),
+  );
   await device(key);
   return "PASS unlock recovery local search retry " + JSON.stringify(stats);
 }

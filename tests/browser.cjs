@@ -2,25 +2,24 @@ const { app, BrowserWindow } = require("electron");
 const fs = require("node:fs"),
   path = require("node:path");
 const dir = path.resolve("examples/web-sdk/dist");
-app.setPath(
-  "userData",
-  fs.mkdtempSync(path.join(app.getPath("temp"), "luskvel-sdk-")),
-);
+app.setPath("userData", process.argv[2]);
 app.commandLine.appendSwitch("enable-precise-memory-info");
 app
   .whenReady()
   .then(async () => {
-    const fixture = require("node:child_process").execFileSync(
-      "bin/fixture.exe",
-      [],
-      { maxBuffer: 32 << 20, windowsHide: true },
-    );
-    fs.writeFileSync(
-      path.join(dir, "fixture.js"),
-      "window.fixture=" + fixture.toString(),
-    );
+    if (process.argv[3] === "init") {
+      const fixture = require("node:child_process").execFileSync(
+        "bin/fixture.exe",
+        [],
+        { maxBuffer: 32 << 20, windowsHide: true },
+      );
+      fs.writeFileSync(
+        path.join(dir, "fixture.js"),
+        "window.fixture=" + fixture.toString(),
+      );
+    }
     app.on("window-all-closed", () => {});
-    for (const hash of ["", "reload"]) {
+    for (const hash of [process.argv[3] === "reload" ? "reload" : ""]) {
       const w = new BrowserWindow({
         show: false,
         webPreferences: {
