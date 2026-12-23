@@ -157,6 +157,40 @@ else
       );
       handle("doc.create", entry.pick({ parent: true, title: true }), id);
       handle("doc.open", z.object({ id }), note);
+      handle("doc.read", z.object({ id }), note);
+      handle(
+        "edge.list",
+        z.object({ id }),
+        z.array(
+          z.object({
+            slot: id,
+            src: id,
+            target: id,
+            kind: z.enum(["ref", "embed"]),
+            sourceDoc: id,
+            targetDoc: parent,
+          }),
+        ),
+      );
+      const owned = z.object({ id, rev, block: id });
+      handle(
+        "edge.add",
+        owned.extend({ kind: z.enum(["ref", "embed"]), target: id }),
+        z.literal(true),
+      );
+      for (const method of ["edge.remove", "embed.detach"])
+        handle(method, owned, z.literal(true));
+      handle(
+        "block.copy",
+        z.object({
+          id,
+          rev,
+          target: parent,
+          targetRev: rev,
+          selected: z.array(id),
+        }),
+        z.object({ id, ids: z.record(id, id) }),
+      );
       handle(
         "doc.apply",
         entry.extend({

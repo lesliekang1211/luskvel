@@ -21,6 +21,8 @@ type request struct {
 		Target, Block, Code string
 		TargetRev           int64
 		Position            int
+		Kind                string
+		Selected            []string
 	}
 }
 type kernel struct {
@@ -119,6 +121,23 @@ func main() {
 		default:
 			m := workspace.Move{ID: p.ID, Rev: p.Rev, Target: p.Target, TargetRev: p.TargetRev, Position: p.Position, Block: p.Block}
 			switch q.Method {
+			case "doc.read":
+				r["result"], e = k.store.Read(ctx, p.ID)
+			case "edge.list":
+				r["result"], e = k.store.Edges(ctx, p.ID)
+			case "edge.add", "edge.remove", "embed.detach":
+				if q.Method == "edge.add" {
+					e = k.store.Link(ctx, m, p.Kind)
+				} else {
+					e = k.store.Unlink(ctx, m, q.Method == "embed.detach")
+				}
+				r["result"] = true
+				changed = []string{p.ID}
+			case "block.copy":
+				var copies workspace.Copies
+				copies, e = k.store.Copy(ctx, m, p.Selected)
+				r["result"] = copies
+				changed = []string{copies.ID}
 			case "doc.open":
 				r["result"], e = k.store.Select(ctx, p.ID)
 			case "doc.create":

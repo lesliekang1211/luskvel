@@ -1,0 +1,55 @@
+.related,
+.incoming {
+  margin: 6px 0;
+  color: var(--muted);
+  font: var(--ui)/1.65 var(--sans);
+}
+.related {
+  border-left: 2px solid var(--line);
+  padding: 3px 10px;
+  background: var(--cell);
+  overflow-wrap: anywhere;
+}
+.related.embed {
+  border-color: var(--accent);
+}
+.related > div:first-child,
+.origin-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.related p {
+  white-space: pre-wrap;
+  color: var(--fg);
+  padding: 3px 7px;
+  max-height: 15rem;
+  overflow: auto;
+}
+.jump {
+  color: var(--accent);
+  margin-right: auto;
+}
+.related button,
+.incoming button {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+}
+.incoming summary {
+  cursor: pointer;
+  display: inline-block;
+}
+.origin-edit textarea {
+  background: var(--paper);
+}
+.link-choice {
+  border-block: 1px solid var(--line);
+}
+.graph-error {
+  position: fixed;
+  bottom: 32px;
+  right: 10px;
+  color: var(--danger);
+  background: var(--paper);
+}

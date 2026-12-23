@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld("notes", {
   tree: () => invoke("tree.list", {}),
   create: (parent, title) => invoke("doc.create", { parent, title }),
   open: (id) => invoke("doc.open", { id }),
+  read: (id) => invoke("doc.read", { id }),
+  edges: (id) => invoke("edge.list", { id }),
+  link: (params) => invoke("edge.add", params),
+  unlink: (params, detach) =>
+    invoke(detach ? "embed.detach" : "edge.remove", params),
+  copy: (params) => invoke("block.copy", params),
   save: (n) => invoke("doc.apply", n),
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),

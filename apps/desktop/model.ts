@@ -1,7 +1,15 @@
 export type Kind = "paragraph" | "heading" | "formula" | "python";
 export type Block = { id: string; kind: Kind; text: string };
 export type Entry = { id: string; parent: string; title: string; rev: number };
-type Note = Entry & { blocks: Block[] };
+export type Note = Entry & { blocks: Block[] };
+export type Edge = {
+  slot: string;
+  src: string;
+  target: string;
+  kind: "ref" | "embed";
+  sourceDoc: string;
+  targetDoc: string;
+};
 type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
@@ -10,6 +18,18 @@ declare global {
       tree(): Promise<{ active: string; docs: Entry[] }>;
       create(parent: string, title: string): Promise<string>;
       open(id: string): Promise<Note>;
+      read(id: string): Promise<Note>;
+      edges(id: string): Promise<Edge[]>;
+      link(
+        args: Move & { block: string; kind: Edge["kind"] },
+      ): Promise<boolean>;
+      unlink(
+        args: { id: string; rev: number; block: string },
+        detach: boolean,
+      ): Promise<boolean>;
+      copy(
+        args: Move & { targetRev: number; selected: string[] },
+      ): Promise<{ id: string; ids: Record<string, string> }>;
       save(n: Note): Promise<Note>;
       moveDoc(m: Move & { position: number }): Promise<boolean>;
       moveBlock(
@@ -24,6 +44,7 @@ declare global {
 }
 const api = window.notes;
 export class Model {
+  generation = 0;
   doc!: Note;
   docs: Entry[] = [];
   render = () => {};
@@ -158,7 +179,7 @@ export class Model {
     }
     return true;
   }
-  private async structure(action: () => Promise<void>) {
+  async structure(action: () => Promise<void>) {
     if (this.locked || this.draining || this.composing) return;
     this.locked = true;
     this.render();
@@ -171,7 +192,7 @@ export class Model {
       this.render();
     }
   }
-  private async load(id: string) {
+  async load(id: string) {
     this.doc = await api.open(id);
     this.report("已打开");
   }
