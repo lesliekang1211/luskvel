@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';connect-src 'none';object-src 'none'">
+<title>Luskvel · P1 桌面体验评估</title>
+<link rel="stylesheet" href="review.css">
+</head>
+<body><main class="report">
+<header><a href="index.html">←　返回三套原型对照</a><a href="评估报告.md">Markdown 原文</a></header>
+<article>
+<h1>Luskvel P1 桌面体验评估</h1>
+<p><strong>结论：默认显示一份可连续阅读的研究笔记。</strong> 保留同步双视图，改由用户显式打开。把运行结果放回生成它的代码附近，把整理命令放到当前块，把保存反馈放在固定位置。这三项在任一视觉方向中都值得优先验证。</p>
+<p><strong>范围</strong>　Windows 桌面端，P1 基线 <a href="https://github.com/lesliekang1211/luskvel/tree/004bfee">004bfee</a>，仅合成数据。评价对象是离线写作、计算与整理流程。原型里的快速查找、关联和图表属于探索，不代表已交付的 P1 功能。下文严重度独立于路线图的阶段编号。</p>
+<h2>现场证据</h2>
+<table>
+<thead>
+<tr>
+  <th><a href="p1/01-editor.png">01 · 初始编辑</a></th>
+  <th><a href="p1/02-output.png">02 · 运行与公式</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="p1/01-editor.png"><img src="p1/01-editor.png" alt="三块首屏" /></a></td>
+  <td><a href="p1/02-output.png"><img src="p1/02-output.png" alt="输出 45 与公式预览" /></a></td>
+</tr>
+<tr>
+  <td>三个内容块有九个常驻移动控件。页面共 21 个按钮和选择器，含禁用项。</td>
+  <td>真实 Python 输出 45。顶部保存栏固定，滚动后第一块控件有部分被遮住。</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+  <th><a href="p1/03-new.png">03 · 新建子文档</a></th>
+  <th><a href="p1/04-narrow.png">04 · 窄窗长标题</a></th>
+  <th><a href="p1/05-error.png">05 · 标题清空</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="p1/03-new.png"><img src="p1/03-new.png" alt="子文档" /></a></td>
+  <td><a href="p1/04-narrow.png"><img src="p1/04-narrow.png" alt="长标题" /></a></td>
+  <td><a href="p1/05-error.png"><img src="p1/05-error.png" alt="空标题" /></a></td>
+</tr>
+<tr>
+  <td>标题自动选中有利于连续命名，但保存按钮和正文都向下移动了 150 px。</td>
+  <td>两份相同的文字争用宽度，树与主标题均丢失尾部。</td>
+  <td>仍能找回刚写的文字，但提示同时指向三个可能原因。</td>
+</tr>
+</tbody>
+</table>
+<h2>设计判断</h2>
+<p>原有的绿灰底色、字标和层级树有安静的个人工具气质。真正应成为视觉中心的是<strong>推导、代码和证据之间的联系</strong>。现在每一段都像一个需要填写的表单。研究者第一眼读到“正文、上移、下移、移动到”，然后才读到内容。</p>
+<table>
+<thead>
+<tr>
+  <th>维度</th>
+  <th>观察与建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>结构与间距</td>
+  <td>保存按钮上缘在图 01、03 分别为 y=23、173。正文上缘为 245、395。CSS 的 main 使用双轴 auto 外边距，短文档随内容长度垂直居中。固定顶栏和起笔基线，按段落而非控件尺寸安排纵向节奏。</td>
+</tr>
+<tr>
+  <td>信息密度</td>
+  <td>236 px 侧栏占窄窗约 29%。编辑面宽度由 378 降到 230 px，只剩约 12 个汉字一行。应先折叠辅助区，保留主阅读流和显式对照入口。高密度方案要增加可比较的证据，避免单纯缩小字号。</td>
+</tr>
+<tr>
+  <td>字体、颜色</td>
+  <td>Georgia 29 px 字标和 31 px 文档标题接近同级。17 px 正文清楚，13 px 辅助字在淡绿底偏弱。按 CSS 色值计算，侧栏说明 3.94∶1、双栏说明 4.30∶1，低于本次普通文本目标 4.5∶1。正文 11.88∶1、主按钮 6.85∶1、保存状态 4.96∶1 可保留其反差。</td>
+</tr>
+<tr>
+  <td>图标与操作</td>
+  <td>文本箭头随系统字体变化，选框比内容更突出。启用的下移按钮约 30×33 px，尺寸本身并非主要问题。统一轮廓图标及命中区，焦点或悬停时展开低频命令，始终保留键盘路径。</td>
+</tr>
+<tr>
+  <td>层级与控件</td>
+  <td>保存、运行都使用深绿色实心按钮。自动保存正常时可降为状态，失败时恢复明确的重试入口。公式默认读排版，按需展开原串。</td>
+</tr>
+<tr>
+  <td>操作效率</td>
+  <td>新建后标题自动选中、左侧保留父子关系值得保留。添加其他块要滚到文末，移动目标只有标题。可在就地菜单中搜索完整路径，并把确认和撤回放在动作发生处。</td>
+</tr>
+<tr>
+  <td>感知与信任</td>
+  <td>看见公式排版和计算结果是高点。改代码后不知结果是否有效、离开文档前不知数据是否落盘是低点。需区分本机保存、执行状态、输出来源及失败恢复。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>典型任务</strong>　熟练写作者在段中按 Enter 时会发现后半句没有拆出。键盘与读屏使用者很难辨认所在编辑栏。研究者调参后还需要判断结果来自哪次运行。认知检查中，单一焦点、视觉层级、识别优于记忆、渐进披露四项较弱。合计 21 个控件不等于一次要做 21 个选择，真正的高负担决策是文档数增长后，没有路径和筛选的移动列表。</p>
+<h2>风险清单与验证方式</h2>
+<p>“截图”指本轮实拍，“源码”指静态分析，未据此断言故障已复现。以下仅记录改进建议，涉及业务逻辑的项目需独立评审。</p>
+<table>
+<thead>
+<tr>
+  <th>编号</th>
+  <th>严重度</th>
+  <th>依据及问题</th>
+  <th>建议和复验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>F1</td>
+  <td>阻断风险</td>
+  <td>源码 model.ts 的 add 先插块，main.cjs 和 workspace/edit.go 限 10,000 块。超过上限时可能既无法提交又无法撤掉新块，切换和退出也依赖保存。</td>
+  <td>在插入前检查并允许回滚。用第 10,001 块验证，保留已有草稿。</td>
+</tr>
+<tr>
+  <td>F2</td>
+  <td>高</td>
+  <td>源码 model.ts 的冲突提示无法带用户走出旧修订。</td>
+  <td>支持复制草稿、另存及重读，复测过期修订。</td>
+</tr>
+<tr>
+  <td>F3</td>
+  <td>高</td>
+  <td>图 05 空标题错误没有定位。</td>
+  <td>标题下提示“请填写标题，正文尚未保存”，关联 aria-invalid 与错误说明，恢复上次标题。</td>
+</tr>
+<tr>
+  <td>F4</td>
+  <td>高</td>
+  <td>图 01、04 双栏常驻。</td>
+  <td>单栏起步，在 820 px 下验证开关对照后原选区不丢。</td>
+</tr>
+<tr>
+  <td>F5</td>
+  <td>高</td>
+  <td>图 02、editor.tsx 的 Source 没有解释修改前的 45 是否仍有效。</td>
+  <td>绑定代码版本与结果，改动后标记上次输出，复测运行中改参数。</td>
+</tr>
+<tr>
+  <td>F6</td>
+  <td>高</td>
+  <td>源码 Enter 只追加空段，新段焦点指向首栏。</td>
+  <td>按选区拆段并保持原侧，实测段中回车与 IME 选词。</td>
+</tr>
+<tr>
+  <td>F7</td>
+  <td>高</td>
+  <td>源码移动候选仅标题，重名难辨，成功后只说已打开。</td>
+  <td>显示父路径、移动去向及查看入口，验证两个同名实验。</td>
+</tr>
+<tr>
+  <td>F8</td>
+  <td>高</td>
+  <td>图 04 和 style.css 两栏共用 1 px 外框，编辑面无独立名称。</td>
+  <td>为焦点栏命名并显示独立轮廓，复验 Tab、强制颜色和读屏。</td>
+</tr>
+<tr>
+  <td>F9</td>
+  <td>中</td>
+  <td>图 01 每块三个整理控件。</td>
+  <td>统一到块菜单，焦点、点击和键盘均可展开。</td>
+</tr>
+<tr>
+  <td>F10</td>
+  <td>中</td>
+  <td>图 04 两处截断长标题。</td>
+  <td>主标题换行，树项聚焦时可读完整名称。</td>
+</tr>
+<tr>
+  <td>F11</td>
+  <td>中</td>
+  <td>图 03 起笔基线漂移。</td>
+  <td>水平居中、垂直靠顶，切换长短文档量测坐标。</td>
+</tr>
+<tr>
+  <td>F12</td>
+  <td>中</td>
+  <td>源码上级列表含后代，内核才拦截循环。</td>
+  <td>预先过滤非法父链，保留合法块移动目标。</td>
+</tr>
+<tr>
+  <td>F13</td>
+  <td>中</td>
+  <td>图 04 已保存后的数字含义不明。</td>
+  <td>明示本地，修订号放详情。</td>
+</tr>
+<tr>
+  <td>F14</td>
+  <td>中</td>
+  <td>图 02 添加入口只在文末。</td>
+  <td>当前块旁提供插入菜单与快捷键提示。</td>
+</tr>
+<tr>
+  <td>F15</td>
+  <td>中</td>
+  <td>源码运行按钮可重复点击，取消会覆盖结果，输出没有单独播报。</td>
+  <td>运行时禁重复，取消保留上次结果，简短播报终态。</td>
+</tr>
+<tr>
+  <td>F16</td>
+  <td>低</td>
+  <td>图 03 空白段缺少写作入口提示。</td>
+  <td>空段显示起笔提示，输入即消失。</td>
+</tr>
+<tr>
+  <td>F17</td>
+  <td>中</td>
+  <td>根据 editor.tsx 推算，1,000 篇、100 块时移动选项可达 99,900 个 DOM 节点。</td>
+  <td>按需挂载一个搜索菜单。未测实际延迟，需录制打开与输入耗时。</td>
+</tr>
+<tr>
+  <td>F18</td>
+  <td>中</td>
+  <td>源码公式缺少局部溢出策略，长公式与高缩放可能越界。</td>
+  <td>超宽公式局部滚动，测试 125%、150%、200% 与长矩阵。</td>
+</tr>
+</tbody>
+</table>
+<h2>启发式评分</h2>
+<p>独立设计评审 <strong>21/40</strong>，可以完成主流程，仍有明显的效率和恢复成本。分数用于后续同口径比较，不代表用户满意度或无障碍认证。</p>
+<table>
+<thead>
+<tr>
+  <th>启发式</th>
+  <th class="score">得分 / 4</th>
+  <th>提升一分的关联项</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>状态可见</td>
+  <td class="score">2</td>
+  <td>F3、F5</td>
+</tr>
+<tr>
+  <td>贴近使用者语言</td>
+  <td class="score">3</td>
+  <td>F13、F16</td>
+</tr>
+<tr>
+  <td>控制与退出</td>
+  <td class="score">2</td>
+  <td>F1、F2、F7</td>
+</tr>
+<tr>
+  <td>一致性与惯例</td>
+  <td class="score">2</td>
+  <td>F6、F8</td>
+</tr>
+<tr>
+  <td>错误预防</td>
+  <td class="score">3</td>
+  <td>F1、F5、F12</td>
+</tr>
+<tr>
+  <td>识别优先</td>
+  <td class="score">2</td>
+  <td>F7、F8、F10</td>
+</tr>
+<tr>
+  <td>灵活与效率</td>
+  <td class="score">2</td>
+  <td>F4、F6、F14</td>
+</tr>
+<tr>
+  <td>美观与简洁</td>
+  <td class="score">2</td>
+  <td>F4、F9</td>
+</tr>
+<tr>
+  <td>诊断与恢复</td>
+  <td class="score">2</td>
+  <td>F2、F3、F15</td>
+</tr>
+<tr>
+  <td>帮助</td>
+  <td class="score">1</td>
+  <td>F14、F16</td>
+</tr>
+</tbody>
+</table>
+<h2>可追溯性</h2>
+<ul>
+<li>阅读 <a href="../../docs/01-product.md">产品规格</a>、<a href="../../docs/02-architecture.md">架构</a>、<a href="../../docs/09-editor.md">交互规格</a>、<a href="../../docs/p1-evidence.md">P1 实测</a>，并核对 ADR 0001、0005、0006、0007、0010、0012。后续必须保留稳定块身份、按文档隔离的运行会话、LaTeX 原串、中文输入与退出保护。</li>
+<li><a href="capture-p1.cjs">独立脚本</a> 用 Electron 加载正式主进程入口，传入临时配置标志。通过真实 preload、Go、SQLite 和 Python 走通示例，脚本仅替代固定求和示例的授权返回值。窗口客户区用 capturePage 导出，不含系统标题栏、托盘和系统弹窗。图 01–03 为 1164×831，图 04–05 为 820×600。脚本结束后应用正常退出。</li>
+<li>主评审实际操作测试窗口，两名获准的评审依次独立阅读同版截图与源码。A 评估任务体验和启发式，B 校核尺寸、颜色和技术风险。impeccable 引擎未安装且缓存位置不可写，未重试启动器，未运行其自动检测、覆盖层及快照归档。采用实机截图、CSS 计算与代码核对。未进行真实用户访谈、读屏或强制颜色验收。</li>
+<li>参考取舍：<a href="https://typora.io/">Typora</a> 的连续阅读和 <a href="https://www.notion.com/help/what-is-a-block">Notion</a> 的块组织用于 A；<a href="https://linear.app/docs/search">Linear</a> 的快速定位和 <a href="https://code.visualstudio.com/docs/configure/custom-layout">VS Code</a> 的可调区域用于 B；<a href="https://help.obsidian.md/plugins/backlinks">Obsidian</a> 的反链和 <a href="https://github.com/siyuan-note/siyuan">思源</a> 的块级关联用于 C。参考交互逻辑，未复制产品素材。</li>
+</ul>
+<h2>选型问题</h2>
+<p>长时间工作时，右侧空间最常用来做什么？留给正文、并排核对实验结果，还是追踪其他笔记的引用关系？</p>
+</article>
+<footer>Method: dual-agent (A: assessment_a · B: assessment_b)　　<a href="index.html">查看交互原型 →</a></footer>
+</main></body></html>
