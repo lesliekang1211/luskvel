@@ -1,0 +1,74 @@
+---
+name: Luskvel
+description: 个人科研笔记的 Windows 桌面工作区
+colors:
+  plum: "#753c75"
+  wine: "#603061"
+  ivory: "#fdfcfb"
+  ink: "#29232c"
+  copper: "#92521f"
+  coal: "#201d24"
+  lilac: "#e3b2ea"
+  snow: "#f0ebf2"
+  white: "#ffffff"
+typography:
+  body:
+    fontFamily: '"Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif'
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.8
+  display:
+    fontFamily: '"Segoe UI Variable Text", "Microsoft YaHei UI", sans-serif'
+    fontSize: 27px
+    fontWeight: 700
+rounded:
+  sm: 5px
+  md: 8px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+components:
+  status-light:
+    backgroundColor: "{colors.wine}"
+    textColor: "{colors.white}"
+  action:
+    height: 28px
+    rounded: "{rounded.sm}"
+---
+## Overview
+
+Luskvel 用于个人研究中的阅读、推导、运行和归档。沿用[原型 C](design/p1.5/c.html) 的紧凑工作区和[原型 B](design/p1.5/b.html) 的工具轨与文档树。优先保持正文连续、输出就近、保存状态和当前位置可见。
+
+## Colors
+
+[应用变量](apps/desktop/tokens.css) 按原始值、语义、组件三层组织。浅色为暖白纸面、梅紫选中、铜色细节，深色为炭灰纸面、浅紫选中和杏色细节。正常正文用 `--fg`，次要文本用 `--muted`，交互用 `--accent`。成功、警告和错误分别使用 `--success`、`--detail`、`--danger`，同时提供文字。普通文字对比目标 4.5∶1，焦点与关键图形 3∶1。跟随系统为首次默认，只在本机保存外观选择。
+
+## Typography
+
+标题 27 px，正文 16 px，行高 1.8。导航和控件 13 px，元数据 12 px。Windows 优先 Segoe UI Variable Text 和微软雅黑 UI，代码使用 Cascadia Mono 与 Consolas。KaTeX 保留数学排版字形。长标题提供完整文本提示和可水平编辑的输入区。
+
+## Layout
+
+顶部快速打开，中区标签与工具栏固定。左侧 48 px 工具轨、224 px 文档树与大纲。右侧 258 px 展示当前文档的层级关系与属性。窄窗优先把辅助面板改为浮层，专注模式隐藏辅助区。状态栏固定，正文独立滚动。高 DPI 以 CSS 像素和可缩放 SVG 布局，数学与长代码只允许局部溢出。
+
+## Elevation & Depth
+
+工作区靠背景与 1 px 分隔线区分。阴影只用于浮层、原生弹出菜单和模态框。常驻工具无需卡片边框。
+
+## Shapes
+
+控件圆角 5 px，代码和弹窗圆角 8 px。图标统一 24 单位坐标，1.65 线宽，圆头圆角，常用显示尺寸 16 px。无需依赖图标字体。
+
+## Components
+
+使用 [Icon、Action、Logo 和 useTheme](apps/desktop/ui.tsx)。图标按钮带可访问名称和悬停说明。默认操作区 28 px，密集行至少 24 px。悬停用浅底，选中同时使用字重或指示线和语义属性，键盘聚焦有 2 px 轮廓，禁用使用原生 disabled。块操作从块柄打开，焦点与悬停均能发现。正文保留同步编辑，运行仍须逐次授权，改动代码后说明旧结果来源。
+
+## Do's and Don'ts
+
+- 先读标题和正文，再按需查看关系和整理操作。状态变化避免推动正文。
+- 图谱边必须来自真实数据。P1.5 只取父子关系，未接入的反链和历史不可模拟。
+- 离线可用，禁止远程字体、外部图标请求与自动运行代码。避免仅靠颜色或鼠标悬停传达操作。
+- 服从减少动态效果与强制颜色偏好。按 820×600、默认窗口和宽屏复查，两种主题都要覆盖。
