@@ -2,14 +2,12 @@
 name: Luskvel
 description: 个人科研笔记的 Windows 桌面工作区
 colors:
-  plum: "#753c75"
-  wine: "#603061"
-  ivory: "#fdfcfb"
-  ink: "#29232c"
-  copper: "#92521f"
-  coal: "#201d24"
-  lilac: "#e3b2ea"
-  snow: "#f0ebf2"
+  blue-500: "#007acc"
+  blue-700: "#005a9e"
+  blue-300: "#75beff"
+  gray-50: "#f3f3f3"
+  gray-900: "#252526"
+  gray-950: "#1e1e1e"
   white: "#ffffff"
 typography:
   body:
@@ -22,8 +20,8 @@ typography:
     fontSize: 27px
     fontWeight: 700
 rounded:
-  sm: 5px
-  md: 8px
+  sm: 4px
+  md: 6px
 spacing:
   xs: 4px
   sm: 8px
@@ -31,8 +29,8 @@ spacing:
   lg: 16px
   xl: 24px
 components:
-  status-light:
-    backgroundColor: "{colors.wine}"
+  status:
+    backgroundColor: "{colors.blue-500}"
     textColor: "{colors.white}"
   action:
     height: 28px
@@ -44,7 +42,7 @@ Luskvel 用于个人研究中的阅读、推导、运行和归档。沿用[原�
 
 ## Colors
 
-[应用变量](apps/desktop/tokens.css) 按原始值、语义、组件三层组织。浅色为暖白纸面、梅紫选中、铜色细节，深色为炭灰纸面、浅紫选中和杏色细节。正常正文用 `--fg`，次要文本用 `--muted`，交互用 `--accent`。成功、警告和错误分别使用 `--success`、`--detail`、`--danger`，同时提供文字。普通文字对比目标 4.5∶1，焦点与关键图形 3∶1。跟随系统为首次默认，只在本机保存外观选择。
+[应用变量](apps/desktop/tokens.css) 按原始值、语义、组件三层组织。配色参考 VS Code 的明暗工作区。浅色用白色编辑面和浅灰侧栏，深色用深灰编辑面和略亮的侧栏。两种模式都用蓝色状态栏、蓝色选择区域和中性灰工具轨。正常正文用 `--fg`，次要文本用 `--muted`，交互用 `--accent`。成功、辅助图形和错误分别使用 `--success`、`--detail`、`--danger`，同时提供文字。普通文字对比目标 4.5∶1，焦点与关键图形 3∶1。跟随系统为首次默认，只在本机保存外观选择。
 
 ## Typography
 
@@ -60,7 +58,7 @@ Luskvel 用于个人研究中的阅读、推导、运行和归档。沿用[原�
 
 ## Shapes
 
-控件圆角 5 px，代码和弹窗圆角 8 px。图标统一 24 单位坐标，1.65 线宽，圆头圆角，常用显示尺寸 16 px。无需依赖图标字体。
+控件圆角 4 px，代码和弹窗圆角 6 px。图标统一 24 单位坐标，1.65 线宽，圆头圆角，常用显示尺寸 16 px。无需依赖图标字体。
 
 ## Components
 
