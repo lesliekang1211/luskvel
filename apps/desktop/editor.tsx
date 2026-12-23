@@ -10,7 +10,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./tokens.css";
 import "./style.css";
-import { Action, Icon } from "./ui";
+import { Action, Icon, Logo, WindowControls } from "./ui";
 import { directory, Workspace, names, glyphs, SplitMode } from "./workspace";
 import { Model, type Block, type Kind } from "./model";
 const schema = getSchema([StarterKit]);
@@ -375,8 +375,27 @@ function Editor({ model: m }: { model: Model }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
+function Launch({ message }: { message: string }) {
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <Logo />
+          Luskvel
+        </div>
+        <div className="title-actions">
+          <WindowControls />
+        </div>
+      </header>
+      <article role="status">{message}</article>
+    </>
+  );
+}
+root.render(<Launch message="正在打开工作空间…" />);
 Model.start()
   .then((model) => root.render(<Editor model={model} />))
   .catch(() =>
-    root.render("打开失败，请检查工作空间是否被占用或原库能否读取。"),
+    root.render(
+      <Launch message="打开失败，请检查工作空间是否被占用或原库能否读取。" />,
+    ),
   );

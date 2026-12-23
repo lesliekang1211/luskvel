@@ -51,11 +51,11 @@
   --detail: var(--teal-700);
   --danger: var(--red-700);
   --success: var(--green-700);
-  --rail: var(--gray-850);
-  --rail-active: var(--gray-700);
+  --rail: var(--gray-100);
+  --rail-active: var(--gray-200);
   --solid: var(--blue-500);
   --on-solid: var(--white);
-  --on-rail: var(--gray-300);
+  --on-rail: var(--gray-700);
   --shadow: 0 10px 30px #0002;
   --scrim: #0003;
   color-scheme: light;
@@ -76,6 +76,8 @@
   --danger: var(--red-300);
   --success: var(--green-300);
   --rail: var(--gray-800);
+  --rail-active: var(--gray-700);
+  --on-rail: var(--gray-300);
   --shadow: 0 12px 38px #0006;
   color-scheme: dark;
 }
@@ -83,8 +85,8 @@
   --button-hover: var(--selected);
   --button-active: var(--selection-fg);
   --focus-ring: 2px solid var(--accent);
-  --status-bg: var(--solid);
-  --status-fg: var(--on-solid);
+  --status-bg: var(--panel);
+  --status-fg: var(--muted);
   --row: 30px;
   --control: 28px;
   --rail-width: 48px;

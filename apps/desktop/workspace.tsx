@@ -7,7 +7,15 @@ import {
   type ReactNode,
 } from "react";
 import type { Model, Entry, Kind } from "./model";
-import { Action, Icon, Logo, useTheme, themes, type Glyph } from "./ui";
+import {
+  Action,
+  Icon,
+  Logo,
+  WindowControls,
+  useTheme,
+  themes,
+  type Glyph,
+} from "./ui";
 
 export const SplitMode = createContext(false);
 export const names = {
@@ -520,33 +528,42 @@ export function Workspace({
           <Icon name="search" />
           快速打开文档<kbd>Ctrl P</kbd>
         </button>
-        <div className="appearance">
-          <Action
-            label="外观"
-            icon={
-              theme === "system" ? "system" : theme === "light" ? "sun" : "moon"
-            }
-            popoverTarget="appearance"
-            id="theme"
-          />
-          <div id="appearance" className="popup" popover="auto">
-            <strong>外观</strong>
-            {(Object.keys(themes) as (keyof typeof themes)[]).map((t) => (
-              <Action
-                key={t}
-                label={themes[t]}
-                aria-pressed={theme === t}
-                icon={t === "light" ? "sun" : t === "dark" ? "moon" : "system"}
-                onClick={(e) => {
-                  choose(t);
-                  e.currentTarget.parentElement?.hidePopover();
-                }}
-              >
-                {themes[t]}
-                {theme === t && <Icon name="check" />}
-              </Action>
-            ))}
+        <div className="title-actions">
+          <div className="appearance">
+            <Action
+              label="外观"
+              icon={
+                theme === "system"
+                  ? "system"
+                  : theme === "light"
+                    ? "sun"
+                    : "moon"
+              }
+              popoverTarget="appearance"
+              id="theme"
+            />
+            <div id="appearance" className="popup" popover="auto">
+              <strong>外观</strong>
+              {(Object.keys(themes) as (keyof typeof themes)[]).map((t) => (
+                <Action
+                  key={t}
+                  label={themes[t]}
+                  aria-pressed={theme === t}
+                  icon={
+                    t === "light" ? "sun" : t === "dark" ? "moon" : "system"
+                  }
+                  onClick={(e) => {
+                    choose(t);
+                    e.currentTarget.parentElement?.hidePopover();
+                  }}
+                >
+                  {themes[t]}
+                  {theme === t && <Icon name="check" />}
+                </Action>
+              ))}
+            </div>
           </div>
+          <WindowControls />
         </div>
       </header>
       <div className="work">

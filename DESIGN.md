@@ -6,6 +6,8 @@ colors:
   blue-700: "#005a9e"
   blue-300: "#75beff"
   gray-50: "#f3f3f3"
+  gray-600: "#606060"
+  gray-400: "#b4b4b4"
   gray-900: "#252526"
   gray-950: "#1e1e1e"
   white: "#ffffff"
@@ -30,8 +32,11 @@ spacing:
   xl: 24px
 components:
   status:
-    backgroundColor: "{colors.blue-500}"
-    textColor: "{colors.white}"
+    backgroundColor: "{colors.gray-50}"
+    textColor: "{colors.gray-600}"
+  status-dark:
+    backgroundColor: "{colors.gray-900}"
+    textColor: "{colors.gray-400}"
   action:
     height: 28px
     rounded: "{rounded.sm}"
@@ -42,7 +47,7 @@ Luskvel 用于个人研究中的阅读、推导、运行和归档。沿用[原�
 
 ## Colors
 
-[应用变量](apps/desktop/tokens.css) 按原始值、语义、组件三层组织。配色参考 VS Code 的明暗工作区。浅色用白色编辑面和浅灰侧栏，深色用深灰编辑面和略亮的侧栏。两种模式都用蓝色状态栏、蓝色选择区域和中性灰工具轨。正常正文用 `--fg`，次要文本用 `--muted`，交互用 `--accent`。成功、辅助图形和错误分别使用 `--success`、`--detail`、`--danger`，同时提供文字。普通文字对比目标 4.5∶1，焦点与关键图形 3∶1。跟随系统为首次默认，只在本机保存外观选择。
+[应用变量](apps/desktop/tokens.css) 按原始值、语义、组件三层组织。配色参考 VS Code 的明暗工作区。浅色用白色编辑面和浅灰侧栏，深色用深灰编辑面和略亮的侧栏。顶栏与底栏共用面板色，浅色工具轨用浅灰，深色工具轨用深灰。蓝色只突出选择、焦点和操作。保存失败时仅突出状态文字与图标。正常正文用 `--fg`，次要文本用 `--muted`，交互用 `--accent`。成功、辅助图形和错误分别使用 `--success`、`--detail`、`--danger`，同时提供文字。普通文字对比目标 4.5∶1，焦点与关键图形 3∶1。跟随系统为首次默认，只在本机保存外观选择。
 
 ## Typography
 
@@ -50,7 +55,7 @@ Luskvel 用于个人研究中的阅读、推导、运行和归档。沿用[原�
 
 ## Layout
 
-顶部快速打开，中区标签与工具栏固定。左侧 48 px 工具轨、224 px 文档树与大纲。右侧 258 px 展示当前文档的层级关系与属性。窄窗优先把辅助面板改为浮层，专注模式隐藏辅助区。状态栏固定，正文独立滚动。高 DPI 以 CSS 像素和可缩放 SVG 布局，数学与长代码只允许局部溢出。
+顶部为单层应用标题栏，品牌、快速打开、主题和窗口按钮在同一行。空白区可拖动，控件排除在拖动区域外。专注模式保留标题栏。中区标签与工具栏固定。左侧 48 px 工具轨、224 px 文档树与大纲。右侧 258 px 展示当前文档的层级关系与属性。窄窗优先把辅助面板改为浮层，专注模式隐藏辅助区。状态栏固定，正文独立滚动。高 DPI 以 CSS 像素和可缩放 SVG 布局，数学与长代码只允许局部溢出。
 
 ## Elevation & Depth
 

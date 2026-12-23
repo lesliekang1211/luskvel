@@ -1,4 +1,15 @@
 const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("windowControls", {
+  minimize: () => ipcRenderer.send("window.control", "minimize"),
+  toggle: () => ipcRenderer.send("window.control", "toggle"),
+  close: () => ipcRenderer.send("window.control", "close"),
+  observe(fn) {
+    const handler = (_, maximized) => fn(maximized);
+    ipcRenderer.on("window.maximized", handler);
+    ipcRenderer.send("window.control", "state");
+    return () => ipcRenderer.removeListener("window.maximized", handler);
+  },
+});
 async function invoke(method, params) {
   const { value, error } = await ipcRenderer.invoke(method, params);
   if (error) throw Error(String(error));

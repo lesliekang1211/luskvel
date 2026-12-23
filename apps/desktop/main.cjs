@@ -107,6 +107,7 @@ else
         width: 1180,
         height: 870,
         minWidth: 820,
+        frame: false,
         show: !smoke,
         autoHideMenuBar: true,
         webPreferences: {
@@ -119,6 +120,36 @@ else
       });
       w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       w.webContents.on("will-navigate", (e) => e.preventDefault());
+      // Local window controls only. Window close always goes through lifecycle.
+      ipcMain.on("window.control", (e, action) => {
+        if (
+          w.isDestroyed() ||
+          e.sender !== w.webContents ||
+          !trusted(e.senderFrame)
+        )
+          return;
+        switch (action) {
+          case "minimize":
+            w.minimize();
+            break;
+          case "toggle":
+            w.isMaximized() ? w.unmaximize() : w.maximize();
+            break;
+          case "close":
+            w.close();
+            break;
+          case "state":
+            reportWindow();
+            break;
+        }
+      });
+      function reportWindow() {
+        if (!w.isDestroyed() && trusted(w.webContents.mainFrame))
+          w.webContents.send("window.maximized", w.isMaximized());
+      }
+      w.on("maximize", reportWindow);
+      w.on("unmaximize", reportWindow);
+      w.on("restore", reportWindow);
       handle(
         "tree.list",
         z.object({}),

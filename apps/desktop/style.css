@@ -115,11 +115,14 @@ kbd {
   overflow: hidden;
 }
 .top {
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   height: 46px;
   flex: none;
-  padding: 0 12px;
+  padding-left: 12px;
   display: grid;
   grid-template-columns: 1fr min(36vw, 500px) 1fr;
 }
@@ -141,8 +144,36 @@ kbd {
   padding: 0 10px;
   justify-content: flex-start;
 }
-.appearance {
+.top button,
+.top [popover],
+.window-controls {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.title-actions {
+  grid-column: 3;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: 10px;
   justify-self: end;
+}
+.window-controls {
+  display: flex;
+  height: 100%;
+}
+.window-controls button {
+  border-radius: 0;
+  width: 46px;
+  padding: 0;
+}
+.window-controls button:enabled:hover {
+  background: var(--rail-active);
+  color: var(--fg);
+}
+.window-controls .window-close:enabled:hover {
+  background: var(--red-700);
+  color: var(--white);
 }
 .work {
   display: flex;
@@ -159,6 +190,7 @@ main {
   min-height: 0;
 }
 .rail {
+  border-right: 1px solid var(--line);
   background: var(--rail);
   color: var(--on-rail);
   align-items: center;
@@ -175,16 +207,13 @@ main {
 .rail button:hover:enabled,
 .rail button[aria-pressed="true"] {
   background: var(--rail-active);
-  color: var(--white);
+  color: var(--fg);
 }
 .rail button[aria-pressed="true"] {
-  box-shadow: inset 2px 0 var(--white);
+  box-shadow: inset 2px 0 var(--accent);
+  color: var(--accent);
   border-radius: 0;
   width: 100%;
-}
-.rail button:focus-visible,
-.status button:focus-visible {
-  outline-color: var(--white);
 }
 .sidebar,
 .inspector {
@@ -701,6 +730,7 @@ footer {
   color: var(--muted);
 }
 .status {
+  border-top: 1px solid var(--line);
   min-height: 27px;
   background: var(--status-bg);
   color: var(--status-fg);
@@ -709,8 +739,9 @@ footer {
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
 }
-.status.error {
-  background: var(--red-700);
+.status.error [role="status"] {
+  color: var(--danger);
+  font-weight: 600;
 }
 .status span {
   gap: 6px;
@@ -819,7 +850,7 @@ dialog::backdrop {
   min-height: 36px;
 }
 .no-tree .sidebar,
-.zen :is(.top, .sidebar, .rail, .inspector, .tabs) {
+.zen :is(.sidebar, .rail, .inspector, .tabs) {
   display: none;
 }
 .shade {
@@ -858,6 +889,18 @@ dialog::backdrop {
   }
 }
 @media (max-width: 739px) {
+  .top {
+    grid-template-columns: minmax(105px, 1fr) minmax(120px, 36vw) minmax(
+        166px,
+        1fr
+      );
+  }
+  .window-controls button {
+    width: 40px;
+  }
+  .title-actions {
+    gap: 4px;
+  }
   .sidebar {
     position: absolute;
     inset: 0 auto 0 0;
@@ -906,7 +949,13 @@ dialog::backdrop {
     font-size: 0;
   }
   .top {
-    grid-template-columns: 1fr 3fr 1fr;
+    grid-template-columns: minmax(36px, 1fr) minmax(110px, 38vw) minmax(
+        144px,
+        1fr
+      );
+  }
+  .window-controls button {
+    width: 36px;
   }
   .panes {
     gap: 6px;

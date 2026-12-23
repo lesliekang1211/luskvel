@@ -80,11 +80,30 @@ app.once("browser-window-created", (_, w) => {
     })()`);
     console.log(t, "minimum text contrast", contrast.toFixed(2));
     assert(contrast >= 4.5);
+    assert(
+      await js(`(()=>{
+      const bg=s=>getComputedStyle(document.querySelector(s)).backgroundColor;
+      return bg('.status')===bg('.top') && bg('.rail')===('${t}'==='light'?'rgb(236, 236, 236)':'rgb(51, 51, 51)')
+    })()`),
+    );
   }
   wc.once("did-finish-load", async () => {
     try {
       await wait("document.querySelector('.ProseMirror')");
       await theme("light");
+      console.log("outer", w.getBounds(), "client", w.getContentBounds());
+      // Win32 rounds the outer and client rectangles independently at fractional DPI.
+      const outer = w.getBounds(),
+        client = w.getContentBounds();
+      for (const key of ["x", "y", "width", "height"])
+        assert(Math.abs(outer[key] - client[key]) <= (scaled ? 1 : 0), key);
+      assert(
+        await js(`(() => {
+        const region = el => getComputedStyle(el).getPropertyValue("-webkit-app-region");
+        return region(document.querySelector(".top")) === "drag" &&
+          [...document.querySelectorAll(".top button")].every(el => region(el) === "no-drag")
+      })()`),
+      );
       await shot("initial");
       const id = await js(`(async()=>{
  const root=await notes.create("","波动光学")
@@ -156,6 +175,7 @@ app.once("browser-window-created", (_, w) => {
       await wait(
         "getComputedStyle(document.querySelector('.sidebar')).display==='none'",
       );
+      await wait("document.querySelector('.window-close').offsetWidth>0");
       await click("#focus");
       await click(".lookup");
       await wait("document.querySelector('dialog[open]')");
@@ -247,9 +267,30 @@ app.once("browser-window-created", (_, w) => {
       await wait(
         "document.querySelector('[role=status]').innerText.includes('已保存')",
       );
+      const waitWindow = async (test) => {
+        for (let i = 0; i < 100; i++) {
+          if (test()) return;
+          await delay(50);
+        }
+        throw new Error("window transition: " + test);
+      };
+      await realClick("[aria-label=最大化]");
+      await waitWindow(() => w.isMaximized());
+      await wait("document.querySelector('[aria-label=还原]')");
+      await delay(350);
+      await realClick("[aria-label=还原]");
+      await waitWindow(() => !w.isMaximized());
+      await wait("document.querySelector('[aria-label=最大化]')");
+      await delay(350);
+      await realClick("[aria-label=最小化]");
+      await waitWindow(() => w.isMinimized());
+      w.restore();
+      await waitWindow(() => !w.isMinimized());
+      await delay(350);
       assert.deepEqual(errors, []);
-      console.log("PASS desktop visual regression");
-      w.close();
+      w.once("closed", () => console.log("PASS desktop and window controls"));
+      await realClick(".window-close");
+      await waitWindow(() => w.isDestroyed());
     } catch (e) {
       console.error(e, errors);
       app.exit(1);

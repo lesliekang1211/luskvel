@@ -1,6 +1,40 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useEffect, useState } from "react";
+declare global {
+  interface Window {
+    windowControls: {
+      minimize(): void;
+      toggle(): void;
+      close(): void;
+      observe(listener: (maximized: boolean) => void): () => void;
+    };
+  }
+}
+export function WindowControls() {
+  const [maximized, setMaximized] = useState(false);
+  const controls = window.windowControls;
+  useEffect(() => controls.observe(setMaximized), [controls]);
+  return (
+    <div className="window-controls" role="group" aria-label="窗口控制">
+      <Action icon="minimize" label="最小化" onClick={controls.minimize} />
+      <Action
+        icon={maximized ? "restore" : "maximize"}
+        label={maximized ? "还原" : "最大化"}
+        onClick={controls.toggle}
+      />
+      <Action
+        icon="x"
+        label="关闭窗口"
+        className="window-close"
+        onClick={controls.close}
+      />
+    </div>
+  );
+}
 const paths = {
+  minimize: "M4 12h16",
+  maximize: "M5 5h14v14H5z",
+  restore: "M5 8h11v11H5zM8 8V5h11v11h-3",
   panel: "M3 4h18v16H3z M9 4v16",
   inspectors: "M3 4h18v16H3z M15 4v16",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
