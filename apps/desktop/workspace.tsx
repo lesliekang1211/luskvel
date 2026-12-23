@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Model, Entry, Kind } from "./model";
 import { CopyDocument } from "./relations";
+import { Timeline } from "./timeline";
 import {
   Action,
   Icon,
@@ -589,6 +590,7 @@ export function Workspace({
             aria-pressed={inspecting}
             onClick={toggleSide}
           />
+          <Timeline m={m} />
           <Action
             className="bottom"
             label="切换专注模式 · F8"

@@ -17,6 +17,9 @@ async function invoke(method, params) {
 }
 contextBridge.exposeInMainWorld("notes", {
   tree: () => invoke("tree.list", {}),
+  journal: (args) => invoke("journal", args),
+  attach: (args) => invoke("asset.attach", args),
+  exportFile: (args) => invoke("asset.export", args),
   create: (parent, title) => invoke("doc.create", { parent, title }),
   open: (id) => invoke("doc.open", { id }),
   read: (id) => invoke("doc.read", { id }),

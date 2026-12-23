@@ -94,6 +94,45 @@ app.once("browser-window-created", (_, w) => {
         "PASS P2.1 embeds, edit, jump, backlink, cycle, detach and copy",
       );
       // HISTORY
+      const pick = dialog.showOpenDialog,
+        save = dialog.showSaveDialog;
+      const png = path.join(dir, "embed.png"),
+        copy = path.join(app.getPath("userData"), "副本.png");
+      dialog.showOpenDialog = async () => ({ filePaths: [png] });
+      dialog.showSaveDialog = async () => ({ filePath: copy });
+      await click(".paragraph .handle>button");
+      await click(".paragraph [aria-label=添加附件]");
+      await wait("document.querySelector('.file-link')");
+      await click("#theme");
+      await click("#appearance [aria-label=深色]");
+      await click("#timeline");
+      await wait("document.querySelector('.journal input')");
+      await js("document.querySelector('.journal input').focus()");
+      await wc.insertText("干涉基线");
+      await click(".journal .commit");
+      await wait(
+        "document.querySelector('.version-list')?.innerText.includes('干涉基线')",
+      );
+      await js(
+        "[...document.querySelectorAll('.version-list button')].find(x=>x.innerText.includes('干涉基线')).click()",
+      );
+      await wait("document.querySelector('.preview-list .file-link')");
+      await shot("history");
+      w.setSize(840, 660);
+      await shot("history-narrow");
+      w.setSize(1180, 870);
+      await click(".preview-list .file-link");
+      for (let n = 0; n < 100 && !fs.existsSync(copy); n++) await sleep(50);
+      await sleep(100);
+      assert(fs.readFileSync(copy).equals(fs.readFileSync(png)));
+      dialog.showOpenDialog = pick;
+      dialog.showSaveDialog = save;
+      await click(".preview-list button");
+      await click(".journal .commit");
+      await wait(
+        "!document.querySelector('.journal')&&document.querySelector('.file-link')",
+      );
+      console.log("PASS P2.2 history, attachment round trip and block restore");
       // BACKUP
       assert.deepEqual(errors, []);
       w.close();

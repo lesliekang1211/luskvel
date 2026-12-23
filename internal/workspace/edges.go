@@ -13,10 +13,12 @@ type Edge struct {
 	Kind      string `json:"kind"`
 	SourceDoc string `json:"sourceDoc"`
 	TargetDoc string `json:"targetDoc"`
+	State     string `json:"state"`
 }
 
 func relations(ctx context.Context, q reader, id string) ([]Edge, error) {
-	rows, e := q.QueryContext(ctx, `SELECT e.slot,e.src,e.target,e.kind,b.doc_id,coalesce(t.doc_id,'')
+	rows, e := q.QueryContext(ctx, `SELECT e.slot,e.src,e.target,e.kind,b.doc_id,coalesce(t.doc_id,''),
+ CASE WHEN t.id IS NOT NULL THEN 'live' WHEN EXISTS(SELECT 1 FROM bin j JOIN parts p ON p.version=j.version WHERE p.block=e.target AND (j.block='' OR j.block=p.block)) THEN 'trash' ELSE 'gone' END
  FROM edges e JOIN blocks b ON e.src=b.id LEFT JOIN blocks t ON e.target=t.id
  WHERE e.src IN (SELECT id FROM blocks WHERE doc_id=?) OR e.target IN (SELECT id FROM blocks WHERE doc_id=?)
  ORDER BY e.slot`, id, id)
@@ -27,7 +29,7 @@ func relations(ctx context.Context, q reader, id string) ([]Edge, error) {
 	out := []Edge{}
 	for rows.Next() {
 		var edge Edge
-		if e = rows.Scan(&edge.Slot, &edge.Src, &edge.Target, &edge.Kind, &edge.SourceDoc, &edge.TargetDoc); e != nil {
+		if e = rows.Scan(&edge.Slot, &edge.Src, &edge.Target, &edge.Kind, &edge.SourceDoc, &edge.TargetDoc, &edge.State); e != nil {
 			return nil, e
 		}
 		out = append(out, edge)
@@ -72,6 +74,14 @@ func copyEdges(ctx context.Context, tx *sql.Tx, edges []Edge, ids map[string]str
 			if _, e := tx.ExecContext(ctx, "INSERT INTO edges(slot,src,target,kind) VALUES(?,?,?,?)", newID(), src, replaceID(ids, edge.Target), edge.Kind); e != nil {
 				return e
 			}
+		}
+	}
+	return nil
+}
+func copyFiles(ctx context.Context, tx *sql.Tx, ids map[string]string) error {
+	for old, next := range ids {
+		if _, e := tx.ExecContext(ctx, "INSERT INTO attachments SELECT ?,hash,name FROM attachments WHERE block=?", next, old); e != nil {
+			return e
 		}
 	}
 	return nil
@@ -149,6 +159,9 @@ func (s *Store) Copy(ctx context.Context, m Move, selected []string) (Copies, er
 	if len(selected) > 0 && len(selected) != len(out.IDs) {
 		return Copies{}, ErrInvalid
 	}
+	if e = copyFiles(ctx, tx, out.IDs); e != nil {
+		return Copies{}, e
+	}
 	if e = copyEdges(ctx, tx, edges, out.IDs); e != nil {
 		return Copies{}, e
 	}
@@ -191,6 +204,9 @@ func (s *Store) Unlink(ctx context.Context, m Move, detach bool) error {
 		}
 		id := newID()
 		if _, e = tx.ExecContext(ctx, "INSERT INTO blocks(id,doc_id,kind,sort_key,content_json) SELECT ?,?,kind,?,content_json FROM blocks WHERE id=?", id, m.ID, pos+1, target); e != nil {
+			return e
+		}
+		if e = copyFiles(ctx, tx, map[string]string{target: id}); e != nil {
 			return e
 		}
 		if e = copyEdges(ctx, tx, edges, map[string]string{target: id}); e != nil {

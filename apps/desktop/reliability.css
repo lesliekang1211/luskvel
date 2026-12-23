@@ -53,3 +53,64 @@
   color: var(--danger);
   background: var(--paper);
 }
+.journal {
+  overflow-wrap: anywhere;
+  width: min(680px, 92vw);
+  padding: 14px;
+  max-height: 85vh;
+}
+.jrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.jrow input,
+.journal select {
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  border-radius: 4px;
+  flex: 1;
+}
+.journal summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.version-list,
+.preview-list {
+  max-height: 30vh;
+  overflow: auto;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--line);
+  padding: 6px 0;
+}
+.version-list button {
+  width: 100%;
+  gap: 12px;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+}
+.journal .commit {
+  background: var(--solid);
+  color: var(--white);
+}
+.journal [role="alert"] {
+  color: var(--danger);
+}
+.preview-list pre {
+  font: 13px/1.6 var(--mono);
+  white-space: pre-wrap;
+}
+.preview-list > div {
+  background: var(--cell);
+  padding: 8px;
+  margin-bottom: 6px;
+}
+.file-link {
+  color: var(--accent);
+  max-width: 100%;
+  overflow: hidden;
+}

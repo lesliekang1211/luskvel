@@ -9,11 +9,12 @@ export type Edge = {
   kind: "ref" | "embed";
   sourceDoc: string;
   targetDoc: string;
+  state: "live" | "gone" | "trash";
 };
 type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
-    notes: {
+    notes: import("./timeline").JournalAPI & {
       onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
       tree(): Promise<{ active: string; docs: Entry[] }>;
       create(parent: string, title: string): Promise<string>;

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 func (s *Store) beforeUpgrade(ctx context.Context) error {
 	stage, e := os.MkdirTemp(filepath.Join(s.root, "staging"), "migration-")

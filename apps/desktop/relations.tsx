@@ -7,11 +7,13 @@ import {
 } from "react";
 import { Action, Icon } from "./ui";
 import type { Block, Edge, Model, Note } from "./model";
+import { Files, type Asset } from "./timeline";
 type Graph = {
   m: Model;
   edges: Edge[];
   docs: Map<string, Note>;
   failed: boolean;
+  assets?: Asset[];
 };
 const context = createContext<Graph | null>(null);
 export function Relations({ m, children }: { m: Model; children: ReactNode }) {
@@ -41,8 +43,13 @@ export function Relations({ m, children }: { m: Model; children: ReactNode }) {
             queue.push(edge.targetDoc);
         }
       }
-      if (!disposed)
-        set({ m, edges: [...edges.values()], docs, failed: false });
+      if (!disposed) {
+        const assets =
+          (await window.notes.journal({ op: "list", id: m.doc.id }))
+            .Attachments ?? [];
+        if (!disposed)
+          set({ m, edges: [...edges.values()], docs, assets, failed: false });
+      }
     }
     load().catch(() => {
       if (!disposed) set({ m, edges: [], docs: new Map(), failed: true });
@@ -220,10 +227,11 @@ function jump(m: Model, id: string, block: string) {
   });
 }
 export function Links({ b }: { b: Block }) {
-  const { m, edges } = useContext(context)!;
+  const { m, edges, assets } = useContext(context)!;
   const incoming = edges.filter((e) => e.target === b.id);
   return (
     <>
+      <Files assets={assets?.filter((x) => x.Block === b.id) ?? []} />
       {edges
         .filter((e) => e.src === b.id)
         .map((e) => (
@@ -268,7 +276,13 @@ function Related({ edge: e, path }: { edge: Edge; path: string[] }) {
           onClick={() => jump(m, e.targetDoc, e.target)}
         >
           <Icon name="link" />
-          {embed ? "嵌入" : "引用"} · {title || "原块不可用"}
+          {embed ? "嵌入" : "引用"} ·{" "}
+          {title ||
+            (e.state === "gone"
+              ? "原块已永久删除"
+              : e.state === "trash"
+                ? "原块在回收站"
+                : "原块不可用")}
           {cycle ? " · 循环，跳转查看" : limit ? " · 展开上限" : ""}
         </button>
         {path.length === 1 && (

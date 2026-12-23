@@ -74,6 +74,20 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "asset.attach" || method === "asset.export") {
+        const importing = method === "asset.attach";
+        const picked = importing
+          ? await dialog.showOpenDialog(w, {
+              properties: ["openFile"],
+              title: "添加本地附件（上限 64 MiB）",
+            })
+          : await dialog.showSaveDialog(w, {
+              title: "另存附件到新文件",
+              defaultPath: path.basename(params.name),
+            });
+        if (picked.canceled) return { value: false };
+        params.path = importing ? picked.filePaths[0] : picked.filePath;
+      }
       if (method === "run.start") {
         const result = await dialog.showMessageBox(w, {
           message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
@@ -169,10 +183,69 @@ else
             kind: z.enum(["ref", "embed"]),
             sourceDoc: id,
             targetDoc: parent,
+            state: z.enum(["live", "gone", "trash"]),
           }),
         ),
       );
       const owned = z.object({ id, rev, block: id });
+      handle("asset.attach", owned, z.literal(true));
+      handle(
+        "asset.export",
+        z.object({
+          key: z.string().regex(/^[0-9a-f]{64}$/),
+          name: z.string().max(300),
+        }),
+        z.literal(true),
+      );
+      const version = z.object({
+        Key: id,
+        Doc: id,
+        Name: z.string(),
+        Title: z.string(),
+        Reason: z.string(),
+        Created: rev,
+        Count: rev,
+        Batch: parent,
+        Block: parent,
+      });
+      handle(
+        "journal",
+        z.object({
+          op: z.enum([
+            "tick",
+            "list",
+            "preview",
+            "name",
+            "restore",
+            "saveAs",
+            "trash",
+            "tree",
+            "removeBlock",
+            "recover",
+            "purge",
+            "deleteVersion",
+            "clearHistory",
+            "retention",
+          ]),
+          id: parent,
+          rev: rev.optional(),
+          key: id.optional(),
+          name: z.string().max(240).optional(),
+          block: id.optional(),
+          days: rev.optional(),
+          selected: z.array(id).optional(),
+        }),
+        z.object({
+          Active: parent,
+          Versions: z.array(version).nullable(),
+          Trash: z.array(version).nullable(),
+          Preview: z.array(block).nullable(),
+          Days: rev,
+          Attachments: z
+            .array(z.object({ Block: id, Name: z.string(), Hash: z.string() }))
+            .nullable(),
+        }),
+      );
       handle(
         "edge.add",
         owned.extend({ kind: z.enum(["ref", "embed"]), target: id }),

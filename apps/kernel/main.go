@@ -23,6 +23,8 @@ type request struct {
 		Position            int
 		Kind                string
 		Selected            []string
+		Op, Key, Name, Path string
+		Days                int
 	}
 }
 type kernel struct {
@@ -98,7 +100,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 0, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown"}}
+				r["result"] = object{"major": 2, "minor": 1, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -121,6 +123,20 @@ func main() {
 		default:
 			m := workspace.Move{ID: p.ID, Rev: p.Rev, Target: p.Target, TargetRev: p.TargetRev, Position: p.Position, Block: p.Block}
 			switch q.Method {
+			case "journal":
+				var result workspace.JournalResult
+				result, e = k.store.Journal(ctx, workspace.JournalRequest{ID: p.ID, Rev: p.Rev, Op: p.Op, Key: p.Key, Name: p.Name, Days: p.Days, Block: p.Block, Selected: p.Selected})
+				r["result"] = result
+				if result.Active != "" {
+					changed = []string{p.ID, result.Active}
+				}
+			case "asset.attach":
+				e = k.store.Attach(ctx, m, p.Path)
+				r["result"] = true
+				changed = []string{p.ID}
+			case "asset.export":
+				e = k.store.ExportAsset(ctx, p.Key, p.Path)
+				r["result"] = true
 			case "doc.read":
 				r["result"], e = k.store.Read(ctx, p.ID)
 			case "edge.list":
