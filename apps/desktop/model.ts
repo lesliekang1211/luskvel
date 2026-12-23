@@ -27,6 +27,7 @@ export class Model {
   doc!: Note;
   docs: Entry[] = [];
   render = () => {};
+  pendingFocus?: () => void;
   status = "已打开";
   locked = false;
   private edits = 0;
@@ -181,9 +182,17 @@ export class Model {
     return this.structure(async () => {
       const id = await api.create(parent, "未命名文档");
       await this.load(id);
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLInputElement>(".title")?.select(),
-      );
+      const created = this.doc;
+      this.pendingFocus = () => {
+        if (
+          this.doc === created &&
+          !this.composing &&
+          !document.activeElement?.matches(
+            "textarea,input,[contenteditable=true]",
+          )
+        )
+          document.querySelector<HTMLInputElement>(".title")?.select();
+      };
     });
   }
   moveDoc(target: string, position: number) {
@@ -211,6 +220,8 @@ export class Model {
     });
   }
   add(kind: Kind, after?: string) {
+    const origin = document.activeElement;
+    const fromMirror = !!origin?.closest(".mirror");
     return this.structure(async () => {
       const blocks = this.doc.blocks;
       const i = after
@@ -220,13 +231,27 @@ export class Model {
       blocks.splice(i, 0, b);
       this.dirty();
       if (await this.flush())
-        requestAnimationFrame(() =>
+        this.pendingFocus = () => {
+          if (
+            this.doc.blocks !== blocks ||
+            this.composing ||
+            (document.activeElement !== origin &&
+              document.activeElement?.matches(
+                "textarea,input,[contenteditable=true]",
+              ))
+          )
+            return;
           document
             .querySelector<HTMLElement>(
-              '[data-block="' + b.id + '"] :is(.ProseMirror,textarea)',
+              '[data-block="' +
+                b.id +
+                '"] ' +
+                (fromMirror && document.querySelector(".layout.dual")
+                  ? ".mirror .ProseMirror"
+                  : ":is(.ProseMirror,textarea)"),
             )
-            ?.focus(),
-        );
+            ?.focus();
+        };
     });
   }
 }
