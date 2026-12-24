@@ -21,6 +21,7 @@ type request struct {
 	Params              struct {
 		Major, Format, MaxBytes int
 		workspace.Document
+		Item                workspace.LibraryItem
 		Query               workspace.Search
 		Target, Block, Code string
 		TargetRev           int64
@@ -119,7 +120,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel"}}
+				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -167,6 +168,13 @@ func main() {
 			case "backup.snapshot":
 				e = k.store.Snapshot(ctx, p.Path)
 				r["result"] = true
+			case "library":
+				var result workspace.LibraryResult
+				result, e = k.store.Library(ctx, p.Op, p.Item)
+				r["result"] = result
+				if result.Active != "" {
+					changed = []string{result.Active}
+				}
 			case "journal":
 				var result workspace.JournalResult
 				result, e = k.store.Journal(ctx, workspace.JournalRequest{ID: p.ID, Rev: p.Rev, Op: p.Op, Key: p.Key, Name: p.Name, Days: p.Days, Block: p.Block, Selected: p.Selected})

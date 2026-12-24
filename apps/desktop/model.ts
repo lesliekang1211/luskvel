@@ -15,6 +15,10 @@ type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
     notes: {
+      library: (
+        op: string,
+        item?: Partial<import("./library").Item>,
+      ) => Promise<{ Active: string; Items: import("./library").Item[] }>;
       media: (key: string) => Promise<Uint8Array>;
       pasteImage: (args: {
         id: string;
@@ -61,6 +65,27 @@ declare global {
 }
 const api = window.notes;
 export class Model {
+  past: string[] = [];
+  future: string[] = [];
+  private navigating = false;
+  navigate(back: boolean) {
+    const src = back ? this.past : this.future;
+    const dst = back ? this.future : this.past;
+    return this.structure(async () => {
+      while (src.length && !this.docs.some((d) => d.id === src.at(-1)))
+        src.pop();
+      if (!src.length) return;
+      this.navigating = true;
+      const id = this.doc.id;
+      try {
+        await this.load(src.at(-1)!);
+        src.pop();
+        dst.push(id);
+      } finally {
+        this.navigating = false;
+      }
+    });
+  }
   generation = 0;
   chosen = new Set<string>();
   workspace = "";
@@ -232,7 +257,13 @@ export class Model {
     }
   }
   async load(id: string) {
-    this.doc = await api.open(id);
+    const next = await api.open(id);
+    if (!this.navigating && id !== this.doc.id) {
+      this.past.push(this.doc.id);
+      this.past = this.past.slice(-100);
+      this.future = [];
+    }
+    this.doc = next;
     this.chosen.clear();
     this.generation++;
     this.report("已打开");

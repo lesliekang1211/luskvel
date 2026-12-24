@@ -246,6 +246,42 @@ else
       handle("search.cancel", z.object({}), z.literal(true));
       handle("doc.read", z.object({ id }), note);
       handle(
+        "library",
+        z.object({
+          op: z.enum([
+            "list",
+            "day",
+            "tag",
+            "bookmark",
+            "star",
+            "template",
+            "apply",
+            "remove",
+          ]),
+          item: z.object({
+            Doc: id.optional(),
+            Block: parent.optional(),
+            Key: id.optional(),
+            Offset: rev.optional(),
+            Label: z.string().max(360).optional(),
+          }),
+        }),
+        z.object({
+          Active: parent,
+          Items: z.array(
+            z.object({
+              Key: z.string(),
+              Doc: parent,
+              Block: parent,
+              Kind: z.string(),
+              Created: rev,
+              Label: z.string(),
+              Offset: rev,
+            }),
+          ),
+        }),
+      );
+      handle(
         "edge.list",
         z.object({ id }),
         z.array(

@@ -25,6 +25,8 @@ func TestOffline(t *testing.T) {
 	id := tree.Active
 	read := func() workspace.Document { d, e := s.Read(ctx, id); check(t, e); return d }
 	first := read().Blocks[0].ID
+	_, e = s.Library(ctx, "tag", workspace.LibraryItem{Doc: id, Block: first, Label: "实验/光学"})
+	check(t, e)
 	png, e := os.ReadFile("../../docs/p2/embed.png")
 	check(t, e)
 	image := filepath.Join(t.TempDir(), "合成.png")
@@ -103,6 +105,11 @@ func TestOffline(t *testing.T) {
 		db, e := workspace.Open(ctx, filepath.Join(dest, "workspace"), "")
 		check(t, e)
 		defer db.Close()
+		organizer, err := db.Library(ctx, "list", workspace.LibraryItem{})
+		check(t, err)
+		if len(organizer.Items) != 1 || organizer.Items[0].Block != first || organizer.Items[0].Label != "实验/光学" {
+			t.Fatal("lost library metadata")
+		}
 		n, e := db.Read(ctx, id)
 		check(t, e)
 		links, e := db.Edges(ctx, id)

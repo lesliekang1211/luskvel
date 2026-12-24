@@ -32,6 +32,7 @@ export function WindowControls() {
   );
 }
 const paths = {
+  star: "m12 3 2.9 5.9 6.5.95-4.7 4.56 1.1 6.44L12 17.8l-5.8 3.05 1.1-6.44-4.7-4.56 6.5-.95Z",
   archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
   minimize: "M4 12h16",
   maximize: "M5 5h14v14H5z",

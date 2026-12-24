@@ -93,11 +93,22 @@ app.once("browser-window-created", (_, w) => {
         );
         assert(await js("document.querySelector('.mirror').scrollTop>300"));
         await shot("split");
+        await js(
+          "document.querySelector('.tab').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}))",
+        );
+        await wait(
+          "document.querySelectorAll('.tab:first-child button').length===1",
+        );
         console.log(
           "PASS mapped selections, shared undo, independent scroll, rich text and table",
         );
       } else {
         await wait("document.querySelector('.dual .primary table')");
+        assert(
+          await js(
+            "document.querySelectorAll('.tab:first-child button').length===1",
+          ),
+        );
         await wait("document.querySelector('.mirror').scrollTop>300");
         assert.equal(
           await js(
@@ -135,6 +146,21 @@ app.once("browser-window-created", (_, w) => {
         await shot("search");
         await click(".hit button");
         await wait("getSelection().toString()==='光程差'");
+        for (let i = 1; i < 20; i++) {
+          await click("#search");
+          await wait("document.querySelector('.results')");
+          await type(".results form input", "光程差");
+          await click(".results .commit");
+          await wait("document.querySelectorAll('.hit').length===20");
+          await js(
+            "document.querySelectorAll('.hit button')[" + i + "].click()",
+          );
+          await wait(
+            "getSelection().toString()==='光程差'&&getSelection().anchorNode.parentElement.closest('section').innerText.includes('测量点 " +
+              (i + 1 + Math.floor(i / 5)) +
+              "')",
+          );
+        }
         key("F", ["control"]);
         await wait("document.querySelector('[aria-label=替换为]')");
         await type(".results form input", "光学");
@@ -154,6 +180,91 @@ app.once("browser-window-created", (_, w) => {
           "PASS F07 20 matches, exact selection and in-place formatted replacement",
         );
         // LIBRARY
+        const panel = async (tab) => {
+          if (!(await js("!!document.querySelector('.collection')")))
+            await click("#library");
+          await wait("document.querySelector('.collection')");
+          await click('[data-kind="' + tab + '"]');
+        };
+        await panel("star");
+        await click(".collection .commit");
+        await wait("document.querySelector('.collection .hit')");
+        await panel("tag");
+        await type("[aria-label=标签路径]", "物理/波动光学");
+        await click(".collection .commit");
+        await wait("document.querySelectorAll('.tagpaths button').length===3");
+        await type("[aria-label=标签路径]", "实验/干涉");
+        await click(".collection .commit");
+        await wait("document.querySelectorAll('.collection .hit').length===2");
+        await shot("tags");
+        await panel("bookmark");
+        await type("[aria-label=书签名称]", "干涉对照");
+        await click(".collection .commit");
+        await wait("document.querySelector('.collection .hit')");
+        await panel("template");
+        await type("[aria-label=模板名称]", "光学实验");
+        await click(".collection .commit");
+        await wait("document.querySelector('.collection .hit')");
+        await click(".collection .hit button");
+        await wait(
+          "document.querySelector('.title').value==='光学实验 · 副本'&&document.querySelector('.primary table')",
+        );
+        await panel("day");
+        await click(".collection .commit");
+        await wait("/^\\d{4}-/.test(document.querySelector('.title').value)");
+        await click(".history-arrow");
+        await wait(
+          "document.querySelector('.title').value==='光学实验 · 副本'",
+        );
+        await click(".history-arrow+.history-arrow");
+        await wait("/^\\d{4}-/.test(document.querySelector('.title').value)");
+        await panel("recent");
+        await wait("document.querySelectorAll('.collection .hit').length>=3");
+        await panel("bookmark");
+        await wait("document.querySelector('.collection .hit')");
+        await click(".collection .hit button");
+        await wait(
+          "document.querySelector('.title').value.includes('干涉对照')",
+        );
+        await click("#search");
+        await wait("document.querySelector('.results [aria-label=标签]')");
+        await js(
+          "const tags=document.querySelector('.results [aria-label=标签]');tags.value='物理';tags.dispatchEvent(new Event('change',{bubbles:true}))",
+        );
+        await type(".results form input", "光程差");
+        await click(".results .commit");
+        await wait("document.querySelectorAll('.hit').length===20");
+        await click("[aria-label=关闭检索]");
+        await click(".outline button");
+        await wait("document.activeElement.closest('.heading')");
+        assert(
+          await js(
+            "document.querySelector('.reading').textContent.includes('词')",
+          ),
+        );
+        console.log(
+          "PASS tags and parent filter, bookmark, favorite, template, diary, back, outline and reading counts",
+        );
+        await js(
+          "for(const h of [...document.querySelectorAll('.primary .paragraph .handle button:first-child')].filter(b=>b.parentElement.matches('.handle')).slice(-2))h.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true,cancelable:true}))",
+        );
+        await wait(
+          "document.querySelectorAll('section[data-chosen=true]').length===2",
+        );
+        await click(".formatbar [aria-label=斜体]");
+        await wait(
+          "document.querySelectorAll('section[data-chosen=true] .ProseMirror em').length===2",
+        );
+        await js(
+          "[...document.querySelectorAll('.formatbar button')].find(b=>b.textContent.includes('取消多选')).click()",
+        );
+        await click(".fold-block");
+        await wait("document.querySelector('.primary section[hidden]')");
+        await click(".fold-block");
+        await wait("!document.querySelector('.primary section[hidden]')");
+        console.log(
+          "PASS pin, 20/20 positions, recent, forward, multi-format and fold",
+        );
       }
       assert.deepEqual(errors, []);
       w.close();

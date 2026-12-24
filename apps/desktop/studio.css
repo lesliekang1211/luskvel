@@ -330,3 +330,43 @@ main {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+.collection .hits > p,
+.collection fieldset > p {
+  padding: 10px;
+  color: var(--muted);
+}
+.collection .hits > p {
+  border-top: 1px solid var(--line);
+}
+.tagpaths {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 110px;
+  overflow: auto;
+}
+.tagpaths button {
+  background: var(--cell);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.tagpaths button[aria-pressed="true"] {
+  color: var(--selection-fg);
+  background: var(--selected);
+}
+.collection .hit button span {
+  overflow-wrap: anywhere;
+}
+.collection select {
+  max-width: 270px;
+}
+.results select option {
+  background: var(--surface);
+  color: var(--fg);
+}
+@container (max-width:430px) {
+  .history-arrow {
+    display: none;
+  }
+}

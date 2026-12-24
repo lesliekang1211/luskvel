@@ -9,6 +9,7 @@ import {
 import type { Model, Entry, Kind } from "./model";
 import { CopyDocument } from "./relations";
 import { Tools } from "./rich";
+import { Library, Statistics } from "./library";
 import { SearchButton } from "./search";
 import { Timeline } from "./timeline";
 import { Backups } from "./backup";
@@ -164,7 +165,10 @@ function Outline({ m, dismiss }: { m: Model; dismiss: () => void }) {
             onClick={() => {
               dismiss();
               const el = document.getElementById("b-" + b.id);
-              el?.scrollIntoView({ block: "center" });
+              if (el?.hidden) window.dispatchEvent(new Event("reveal-block"));
+              requestAnimationFrame(() =>
+                el?.scrollIntoView({ block: "center" }),
+              );
               el?.querySelector<HTMLElement>(".ProseMirror,textarea")?.focus({
                 preventScroll: true,
               });
@@ -618,7 +622,7 @@ export function Workspace({
     };
   }, [narrow, compact, search, m, closed, tabs, pin, d.id]);
   const bad = /失败|冲突|请检查/.test(m.status);
-  const count = d.blocks.reduce((n, b) => n + b.text.length, 0);
+
   const activeTitle = d.title || "未命名文档";
   const currentStatus = m.status.startsWith("已保存")
     ? "已保存到本机"
@@ -707,6 +711,7 @@ export function Workspace({
             onClick={toggleNav}
           />
           <SearchButton m={m} />
+          <Library m={m} />
           <Action
             label="文档层级与属性"
             icon="graph"
@@ -820,6 +825,20 @@ export function Workspace({
             )}
           </div>
           <div className="toolbar">
+            <Action
+              label="后退 · Alt+左"
+              icon="left"
+              className="history-arrow"
+              disabled={!m.past.length}
+              onClick={() => m.navigate(true)}
+            />
+            <Action
+              label="前进 · Alt+右"
+              icon="right"
+              className="history-arrow"
+              disabled={!m.future.length}
+              onClick={() => m.navigate(false)}
+            />
             <Action label="切换文档树" icon="panel" onClick={toggleNav} />
             <div
               className="crumb"
@@ -1023,7 +1042,7 @@ export function Workspace({
           />
           {currentStatus}
         </span>
-        <span className="end">{count} 字符</span>
+        <Statistics blocks={d.blocks} />
         <span>修订 {d.rev}</span>
         <span>
           <Icon name="lock" size={13} />

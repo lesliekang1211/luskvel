@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { TextSelection } from "@tiptap/pm/state";
+import { tagIndex } from "./library";
 import { views } from "./rich";
 import { Action } from "./ui";
 import type { Model, Edge } from "./model";
@@ -203,7 +204,13 @@ function Panel({
     set(undefined);
     say("");
   }, [term, doc, type, regex, exact, day, tag]);
-  const tags: Record<string, string[]> = {};
+  const [tags, assign] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    window.notes
+      .library("list")
+      .then((x) => assign(tagIndex(x.Items)))
+      .catch(() => say("标签读取失败"));
+  }, []);
   const title = (id: string) => m.docs.find((d) => d.id === id)?.title;
   async function search(rebuild = false) {
     const token = ++seq.current;
@@ -420,9 +427,9 @@ function Panel({
                     {title(h.Doc)}　·　{types[h.Kind]}
                   </small>
                   <span>
-                    {h.Before.replace(/\s+/g," ").trimStart()}
+                    {h.Before.replace(/\s+/g, " ").trimStart()}
                     <mark>{h.Match}</mark>
-                    {h.After.replace(/\s+/g," ").trimEnd()}
+                    {h.After.replace(/\s+/g, " ").trimEnd()}
                   </span>
                 </button>
                 {doc === m.doc.id && h.Kind !== "file" && (

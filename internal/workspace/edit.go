@@ -9,10 +9,34 @@ import (
 
 func (s *Store) Select(ctx context.Context, id string) (Document, error) {
 	d, e := s.Read(ctx, id)
-	if e == nil {
-		_, e = s.db.ExecContext(ctx, "UPDATE workspace SET active_doc=? WHERE active_doc<>?", id, id)
+	if e != nil {
+		return d, e
 	}
-	return d, e
+	tx, e := s.db.BeginTx(ctx, nil)
+	if e != nil {
+		return d, e
+	}
+	defer tx.Rollback()
+	result, e := tx.ExecContext(ctx, "UPDATE workspace SET active_doc=? WHERE active_doc<>?", id, id)
+	if e != nil {
+		return d, e
+	}
+	changed, e := result.RowsAffected()
+	if e != nil {
+		return d, e
+	}
+	var tracked bool
+	if changed == 0 {
+		if e = tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM preferences WHERE key=?)", "lib/recent-"+id).Scan(&tracked); e != nil {
+			return d, e
+		}
+	}
+	if !tracked {
+		if e = recent(ctx, tx, id); e != nil {
+			return d, e
+		}
+	}
+	return d, tx.Commit()
 }
 
 func advance(ctx context.Context, tx *sql.Tx, id string, rev int64) error {
