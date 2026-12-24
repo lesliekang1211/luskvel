@@ -1,5 +1,9 @@
 # P3 · 工作区与发现内容
 
+## 合并前复验
+
+在 bc632c9 核对远端、执行 go vet ./...、pnpm build、TEST_PYTHON=1 下的 pnpm test、pnpm smoke、pnpm smoke:p2、pnpm smoke:p3，全部通过。实测停笔 516 ms、持续输入 2029 ms、手动保存 8 ms。复查独立重启、离线备份恢复、20 处检索定位与标签筛选。后文未验证项保留。
+
 在 P2 合并版本 296ebb7 上开发。隔离工作空间采用合成科研笔记。先 pnpm build，在 TEST_PYTHON=1 下运行 pnpm test、pnpm smoke、pnpm smoke:p2、pnpm smoke:p3。最后一组通过[两次 Electron 启动](../tests/p3-run.cjs)运行[操作脚本](../tests/p3.cjs)，生成当前实测截图。P2 截图可用 LUSKVEL_SHOTS 另选输出目录，原有断言不变。
 
 ## P3.1 · 分屏与编辑工具
