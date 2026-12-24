@@ -21,6 +21,8 @@ type request struct {
 	Params              struct {
 		Major, Format, MaxBytes int
 		workspace.Document
+		Item                workspace.LibraryItem
+		Query               workspace.Search
 		Target, Block, Code string
 		TargetRev           int64
 		Position            int
@@ -102,6 +104,7 @@ func main() {
 	k := kernel{cancel: cancel, sessions: map[string]*execution.Session{}}
 	defer k.close()
 	ready := false
+	var cancelSearch context.CancelFunc
 	for {
 		var q request
 		if transport.Read(os.Stdin, &q) != nil || q.JSONRPC != "2.0" || q.ID == "" {
@@ -117,7 +120,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot"}}
+				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -140,9 +143,38 @@ func main() {
 		default:
 			m := workspace.Move{ID: p.ID, Rev: p.Rev, Target: p.Target, TargetRev: p.TargetRev, Position: p.Position, Block: p.Block}
 			switch q.Method {
+			case "search.cancel", "search.run":
+				if cancelSearch != nil {
+					cancelSearch()
+				}
+				if q.Method == "search.cancel" {
+					r["result"] = true
+					break
+				}
+				var searchCtx context.Context
+				searchCtx, cancelSearch = context.WithTimeout(runCtx, 20*time.Second)
+				k.wg.Add(1)
+				go func(job request, c context.Context, stop context.CancelFunc) {
+					defer k.wg.Done()
+					defer stop()
+					result, err := k.store.Search(c, job.Params.Query)
+					if err != nil {
+						k.send(object{"id": job.ID, "error": classify(err)})
+						return
+					}
+					k.send(object{"id": job.ID, "result": result})
+				}(q, searchCtx, cancelSearch)
+				continue
 			case "backup.snapshot":
 				e = k.store.Snapshot(ctx, p.Path)
 				r["result"] = true
+			case "library":
+				var result workspace.LibraryResult
+				result, e = k.store.Library(ctx, p.Op, p.Item)
+				r["result"] = result
+				if result.Active != "" {
+					changed = []string{result.Active}
+				}
 			case "journal":
 				var result workspace.JournalResult
 				result, e = k.store.Journal(ctx, workspace.JournalRequest{ID: p.ID, Rev: p.Rev, Op: p.Op, Key: p.Key, Name: p.Name, Days: p.Days, Block: p.Block, Selected: p.Selected})

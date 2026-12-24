@@ -42,25 +42,86 @@ export interface JournalAPI {
   }) => Promise<boolean>;
   exportFile: (args: { key: string; name: string }) => Promise<boolean>;
 }
+function Media({ a }: { a: Asset }) {
+  const ext = a.Name.split(".").pop()?.toLowerCase() ?? "";
+  const mime: Record<string, string> = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+    gif: "image/gif",
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+  };
+  const type = mime[ext];
+  const [url, set] = useState(""),
+    [open, toggle] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let live = true,
+      src = "";
+    window.notes
+      .media(a.Hash)
+      .then((bytes) => {
+        if (live) {
+          src = URL.createObjectURL(
+            new Blob([new Uint8Array(bytes)], { type }),
+          );
+          set(src);
+        }
+      })
+      .catch(() => {
+        if (live) set("error");
+      });
+    return () => {
+      live = false;
+      if (src) URL.revokeObjectURL(src);
+      set("");
+    };
+  }, [open, a.Hash]);
+  if (!type) return null;
+  return (
+    <>
+      <button onClick={() => toggle(!open)}>
+        {open ? "收起预览" : "预览"}
+      </button>
+      {url &&
+        (url === "error" ? (
+          <span role="alert">附件不可用</span>
+        ) : type.startsWith("image") ? (
+          <img className="preview-asset" alt={a.Name} src={url} />
+        ) : type.startsWith("video") ? (
+          <video className="preview-asset" controls src={url} />
+        ) : (
+          <audio className="preview-asset" controls src={url} />
+        ))}
+    </>
+  );
+}
 export function Files({ assets }: { assets: Asset[] }) {
   return (
     <>
       {assets.map((a) => (
-        <Action
-          key={a.Block + a.Hash}
-          icon="file"
-          label={"另存附件 " + a.Name}
-          className="file-link"
-          onClick={() =>
-            window.notes
-              .exportFile({ key: a.Hash, name: a.Name })
-              .catch(() =>
-                alert("另存失败，请检查文件完整性并选择不存在的新文件。"),
-              )
-          }
-        >
-          {a.Name}
-        </Action>
+        <div key={a.Block + a.Hash}>
+          <Action
+            icon="file"
+            label={"另存附件 " + a.Name}
+            className="file-link"
+            onClick={() =>
+              window.notes
+                .exportFile({ key: a.Hash, name: a.Name })
+                .catch(() =>
+                  alert("另存失败，请检查文件完整性并选择不存在的新文件。"),
+                )
+            }
+          >
+            {a.Name}
+          </Action>
+          <Media a={a} />
+        </div>
       ))}
     </>
   );

@@ -8,6 +8,7 @@
     "test": "go test ./... && node --test tests/*.test.cjs",
     "smoke": "node scripts/desktop.cjs --smoke",
     "smoke:p2": "node tests/p2-run.cjs",
+    "smoke:p3": "node tests/p3-run.cjs",
     "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
   },
   "dependencies": {

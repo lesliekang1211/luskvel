@@ -26,7 +26,7 @@ func (s *Store) Create(ctx context.Context, parent, title string) (string, error
 	if e != nil {
 		return "", e
 	}
-	if e = insertBlock(ctx, tx, id, 0, Block{newID(), "paragraph", ""}); e != nil {
+	if e = insertBlock(ctx, tx, id, 0, Block{ID: newID(), Kind: "paragraph"}); e != nil {
 		return "", e
 	}
 	return id, tx.Commit()

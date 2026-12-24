@@ -37,6 +37,7 @@ const block = z.object({
   id,
   kind: z.enum(["heading", "paragraph", "formula", "python"]),
   text,
+  rich: z.string().max(1600000).optional(),
 });
 const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
@@ -83,6 +84,32 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "media.read" || method === "media.paste") {
+        const stage = await fs.promises.mkdtemp(
+          path.join(app.getPath("userData"), "media-"),
+        );
+        const file = path.join(stage, "粘贴图片.png");
+        try {
+          if (method === "media.read") {
+            await call("asset.export", { key: params.key, path: file });
+            return { value: await fs.promises.readFile(file) };
+          }
+          const { bytes, ...owner } = params;
+          if (
+            bytes.length > 64 * 1024 * 1024 ||
+            !Buffer.from(bytes.subarray(0, 8)).equals(
+              Buffer.from("89504e470d0a1a0a", "hex"),
+            )
+          )
+            throw Error();
+          await fs.promises.writeFile(file, bytes);
+          return {
+            value: await call("asset.attach", { ...owner, path: file }),
+          };
+        } finally {
+          await fs.promises.rm(stage, { recursive: true, force: true });
+        }
+      }
       if (method === "asset.attach" || method === "asset.export") {
         const importing = method === "asset.attach";
         const picked = importing
@@ -184,7 +211,76 @@ else
       handle("doc.create", entry.pick({ parent: true, title: true }), id);
       backups.install(w, trusted, (method, args) => call(method, args));
       handle("doc.open", z.object({ id }), note);
+      handle(
+        "search.run",
+        z.object({
+          query: z.object({
+            term: z.string().max(512),
+            doc: parent,
+            type: z.string().max(16),
+            regex: z.boolean(),
+            exact: z.boolean(),
+            rebuild: z.boolean(),
+            since: rev,
+            until: rev,
+            targets: z.array(id).optional(),
+          }),
+        }),
+        z.object({
+          Hits: z.array(
+            z.object({
+              Doc: id,
+              Block: parent,
+              Kind: z.string(),
+              Before: text,
+              Match: text,
+              After: text,
+              Start: rev,
+              End: rev,
+              Rev: rev,
+            }),
+          ),
+          More: z.boolean(),
+        }),
+      );
+      handle("search.cancel", z.object({}), z.literal(true));
       handle("doc.read", z.object({ id }), note);
+      handle(
+        "library",
+        z.object({
+          op: z.enum([
+            "list",
+            "day",
+            "tag",
+            "bookmark",
+            "star",
+            "template",
+            "apply",
+            "remove",
+          ]),
+          item: z.object({
+            Doc: id.optional(),
+            Block: parent.optional(),
+            Key: id.optional(),
+            Offset: rev.optional(),
+            Label: z.string().max(360).optional(),
+          }),
+        }),
+        z.object({
+          Active: parent,
+          Items: z.array(
+            z.object({
+              Key: z.string(),
+              Doc: parent,
+              Block: parent,
+              Kind: z.string(),
+              Created: rev,
+              Label: z.string(),
+              Offset: rev,
+            }),
+          ),
+        }),
+      );
       handle(
         "edge.list",
         z.object({ id }),
@@ -201,6 +297,16 @@ else
         ),
       );
       const owned = z.object({ id, rev, block: id });
+      handle(
+        "media.read",
+        z.object({ key: z.string().regex(/^[a-f0-9]{64}$/) }),
+        z.unknown(),
+      );
+      handle(
+        "media.paste",
+        owned.extend({ bytes: z.instanceof(Uint8Array) }),
+        z.literal(true),
+      );
       handle("asset.attach", owned, z.literal(true));
       handle(
         "asset.export",

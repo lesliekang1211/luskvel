@@ -1,0 +1,372 @@
+.grip {
+  width: 5px;
+  flex: none;
+  margin: 0 -2.5px;
+  cursor: col-resize;
+  z-index: 2;
+}
+.grip:hover,
+.grip:active {
+  background: var(--accent);
+}
+.sheets {
+  display: flex;
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+.sheets.stacked {
+  flex-direction: column;
+}
+.sheets > .scroll {
+  min-width: 0;
+  overflow-anchor: none;
+}
+.sheets > .mirror {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+}
+.dual .sheets > .mirror {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+}
+.dual .stacked > .mirror {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+.dual .sheets article {
+  padding: 20px 18px 90px 30px;
+}
+.second {
+  margin: 10px 0;
+  position: relative;
+}
+.mirror h1 {
+  font-size: var(--display);
+  margin: 0 0 18px;
+}
+.formatbar,
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  overflow-x: auto;
+  flex: none;
+}
+.formatbar button,
+.formatbar select,
+.bubble button {
+  font-size: var(--ui);
+  min-width: 26px;
+  min-height: 26px;
+  flex: none;
+  padding-inline: 6px;
+}
+.formatbar select {
+  background: var(--surface);
+  width: 58px;
+}
+.formatbar [aria-label="加粗"],
+.bubble [aria-label="加粗"] {
+  font-weight: bold;
+}
+[aria-label="斜体"] {
+  font-style: italic;
+}
+[aria-label="下划线"] {
+  text-decoration: underline;
+}
+.bubble,
+.tool-menu.popup {
+  position: fixed;
+  z-index: 10;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.tool-menu.popup {
+  top: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  max-height: 55vh;
+  width: 265px;
+  overflow: auto;
+}
+.tool-menu input {
+  width: 100%;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+}
+section[data-chosen="true"] {
+  background: var(--selected);
+  box-shadow: -3px 0 var(--accent);
+}
+.ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 650;
+  margin: 6px 0;
+  display: block;
+  padding: 0;
+  border: none;
+  height: auto;
+}
+.ProseMirror h2 {
+  font-size: 1.45em;
+}
+.ProseMirror blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  margin: 6px 0;
+}
+.ProseMirror :is(ul, ol) {
+  margin: 0;
+  padding-left: 25px;
+}
+.ProseMirror pre,
+.ProseMirror code {
+  white-space: pre-wrap;
+  background: var(--cell);
+  font: 14px/1.6 var(--mono);
+  padding: 4px;
+}
+.ProseMirror .columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.columns > div {
+  border-left: 2px solid var(--line);
+  padding-left: 8px;
+  min-width: 0;
+}
+.todo:before {
+  content: "☐";
+  cursor: pointer;
+  color: var(--accent);
+  padding-right: 8px;
+}
+.todo[data-done="true"]:before {
+  content: "☑";
+}
+.todo[data-done="true"] {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.ink-blue,
+.ProseMirror a {
+  color: var(--accent);
+}
+.ink-red {
+  color: var(--danger);
+}
+.ink-green {
+  color: var(--success);
+}
+.type-serif {
+  font-family: serif;
+}
+.type-mono {
+  font-family: var(--mono);
+}
+.type-large {
+  font-size: 1.3em;
+}
+.type-small {
+  font-size: 0.85em;
+}
+.tableWrapper {
+  overflow: auto;
+}
+.ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+.ProseMirror :is(td, th) {
+  border: 1px solid var(--gray-400);
+  padding: 4px 6px;
+  min-width: 42px;
+  position: relative;
+}
+.selectedCell {
+  background: var(--selected);
+}
+.column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+}
+.resize-cursor {
+  cursor: col-resize;
+}
+.preview-asset {
+  max-width: 100%;
+  max-height: 280px;
+  display: block;
+}
+.dual .source-title {
+  flex-wrap: wrap;
+}
+.dual .metadata {
+  flex-wrap: wrap;
+}
+.dual footer {
+  flex-wrap: wrap;
+}
+
+.align-center {
+  text-align: center;
+}
+.align-right {
+  text-align: right;
+}
+.fold-block {
+  font-size: var(--small);
+  color: var(--muted);
+}
+.fold-content {
+  display: none;
+}
+main {
+  container-type: inline-size;
+}
+.formatbar {
+  padding: 3px 6px;
+  scrollbar-width: none;
+}
+.formatbar button {
+  padding-inline: 4px;
+}
+.formatbar [aria-pressed] {
+  margin-left: auto;
+}
+@container (max-width:640px) {
+  .formatbar
+    :is([aria-label="Python"], [aria-label="公式"], [aria-label="高亮"]) {
+    display: none;
+  }
+}
+@container (max-width:510px) {
+  .formatbar
+    :is(
+      [aria-label="附件"],
+      [aria-label="无序列表"],
+      [aria-label="待办"],
+      [aria-label="表格"],
+      [aria-label="下划线"]
+    ) {
+    display: none;
+  }
+}
+.dual .metadata button {
+  min-height: 20px;
+  padding: 0;
+  color: var(--accent);
+}
+.ProseMirror table {
+  min-width: 0;
+}
+
+.results fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.results select {
+  background: var(--surface);
+  max-width: 174px;
+}
+.results label {
+  white-space: nowrap;
+}
+.results input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.hits {
+  max-height: 48vh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.hit {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.hit button:first-child {
+  flex: 1;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 3px;
+  padding: 8px;
+}
+.hit small {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hit span {
+  white-space: pre-wrap;
+}
+.located {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.collection .hits > p,
+.collection fieldset > p {
+  padding: 10px;
+  color: var(--muted);
+}
+.collection .hits > p {
+  border-top: 1px solid var(--line);
+}
+.tagpaths {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 110px;
+  overflow: auto;
+}
+.tagpaths button {
+  background: var(--cell);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.tagpaths button[aria-pressed="true"] {
+  color: var(--selection-fg);
+  background: var(--selected);
+}
+.collection .hit button span {
+  overflow-wrap: anywhere;
+}
+.collection select {
+  max-width: 270px;
+}
+.results select option {
+  background: var(--surface);
+  color: var(--fg);
+}
+@container (max-width:430px) {
+  .history-arrow {
+    display: none;
+  }
+}

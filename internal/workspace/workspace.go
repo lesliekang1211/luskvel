@@ -19,6 +19,7 @@ import (
 )
 
 type Store struct {
+	index     searchCache
 	db, guard *sql.DB
 	root      string
 }
@@ -37,19 +38,21 @@ type Block struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	Text string `json:"text"`
+	Rich string `json:"rich,omitempty"`
 }
 type Document struct {
 	Entry
 	Blocks []Block `json:"blocks"`
 }
 type content struct {
+	Rich   string `json:"rich,omitempty"`
 	Schema int    `json:"schemaVersion"`
 	Text   string `json:"text,omitempty"`
 	Latex  string `json:"rawLatex,omitempty"`
 }
 
 func encode(b Block) string {
-	c := content{Schema: 1, Text: b.Text}
+	c := content{Schema: 1, Text: b.Text, Rich: b.Rich}
 	if b.Kind == "formula" {
 		c.Text = ""
 		c.Latex = b.Text
@@ -144,6 +147,7 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	return s, nil
 }
 func (s *Store) Close() error {
+	s.index.close()
 	var e error
 	if s.db != nil {
 		e = s.db.Close()
@@ -191,7 +195,7 @@ func (s *Store) initialize(ctx context.Context, prototype string) error {
 		return e
 	}
 	for i, kind := range []string{"paragraph", "python", "formula"} {
-		if e = insertBlock(ctx, tx, doc, i, Block{newID(), kind, note.Blocks[i]}); e != nil {
+		if e = insertBlock(ctx, tx, doc, i, Block{ID: newID(), Kind: kind, Text: note.Blocks[i]}); e != nil {
 			return e
 		}
 	}
@@ -256,6 +260,7 @@ func read(ctx context.Context, db reader, id string) (Document, error) {
 		if e = json.Unmarshal(raw, &c); e != nil || c.Schema != 1 {
 			return d, ErrInvalid
 		}
+		b.Rich = c.Rich
 		b.Text = c.Text
 		if b.Kind == "formula" {
 			b.Text = c.Latex

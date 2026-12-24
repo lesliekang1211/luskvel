@@ -69,7 +69,7 @@ func discard(ctx context.Context, tx *sql.Tx, p JournalRequest, now int64) (stri
 		if _, e = tx.ExecContext(ctx, "INSERT INTO documents SELECT ?,notebook_id,NULL,'未命名文档',0,0 FROM documents WHERE id=?", next, p.ID); e != nil {
 			return "", e
 		}
-		e = insertBlock(ctx, tx, next, 0, Block{newID(), "paragraph", ""})
+		e = insertBlock(ctx, tx, next, 0, Block{ID: newID(), Kind: "paragraph"})
 	}
 	if e != nil {
 		return "", e
