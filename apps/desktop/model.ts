@@ -28,6 +28,10 @@ declare global {
           args: import("./backup").Request,
         ) => Promise<import("./backup").Report>;
         onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
+        search: (
+          q: import("./search").Query,
+        ) => Promise<import("./search").Results>;
+        cancelSearch: () => Promise<boolean>;
         tree(): Promise<{ workspace: string; active: string; docs: Entry[] }>;
         create(parent: string, title: string): Promise<string>;
         open(id: string): Promise<Note>;

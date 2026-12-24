@@ -19,6 +19,7 @@ import (
 )
 
 type Store struct {
+	index     searchCache
 	db, guard *sql.DB
 	root      string
 }
@@ -146,6 +147,7 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	return s, nil
 }
 func (s *Store) Close() error {
+	s.index.close()
 	var e error
 	if s.db != nil {
 		e = s.db.Close()

@@ -127,6 +127,32 @@ app.once("browser-window-created", (_, w) => {
         );
         console.log("PASS pasted PNG and verified local preview");
         // SEARCH
+        key("F", ["control", "shift"]);
+        await wait("document.querySelector('.results')");
+        await type(".results form input", "光程差");
+        await click(".results .commit");
+        await wait("document.querySelectorAll('.hit').length===20");
+        await shot("search");
+        await click(".hit button");
+        await wait("getSelection().toString()==='光程差'");
+        key("F", ["control"]);
+        await wait("document.querySelector('[aria-label=替换为]')");
+        await type(".results form input", "光学");
+        await click(".results .commit");
+        await wait("document.querySelectorAll('.hit').length===2");
+        await type("[aria-label=替换为]", "波动光学");
+        await js("window.confirm=()=>true;void 0");
+        await js(
+          "document.querySelectorAll('.hit')[1].lastElementChild.click()",
+        );
+        await wait(
+          "document.querySelector('.primary .ProseMirror strong')?.textContent==='波动光学'",
+        );
+        await wait("!document.querySelector('.results fieldset')?.disabled");
+        await click("[aria-label=关闭检索]");
+        console.log(
+          "PASS F07 20 matches, exact selection and in-place formatted replacement",
+        );
         // LIBRARY
       }
       assert.deepEqual(errors, []);

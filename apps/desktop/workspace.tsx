@@ -9,6 +9,7 @@ import {
 import type { Model, Entry, Kind } from "./model";
 import { CopyDocument } from "./relations";
 import { Tools } from "./rich";
+import { SearchButton } from "./search";
 import { Timeline } from "./timeline";
 import { Backups } from "./backup";
 import {
@@ -705,12 +706,7 @@ export function Workspace({
             aria-pressed={!hidden}
             onClick={toggleNav}
           />
-          <Action
-            label="快速打开 · Ctrl+P"
-            icon="search"
-            size={19}
-            onClick={() => find(true)}
-          />
+          <SearchButton m={m} />
           <Action
             label="文档层级与属性"
             icon="graph"

@@ -211,6 +211,39 @@ else
       handle("doc.create", entry.pick({ parent: true, title: true }), id);
       backups.install(w, trusted, (method, args) => call(method, args));
       handle("doc.open", z.object({ id }), note);
+      handle(
+        "search.run",
+        z.object({
+          query: z.object({
+            term: z.string().max(512),
+            doc: parent,
+            type: z.string().max(16),
+            regex: z.boolean(),
+            exact: z.boolean(),
+            rebuild: z.boolean(),
+            since: rev,
+            until: rev,
+            targets: z.array(id).optional(),
+          }),
+        }),
+        z.object({
+          Hits: z.array(
+            z.object({
+              Doc: id,
+              Block: parent,
+              Kind: z.string(),
+              Before: text,
+              Match: text,
+              After: text,
+              Start: rev,
+              End: rev,
+              Rev: rev,
+            }),
+          ),
+          More: z.boolean(),
+        }),
+      );
+      handle("search.cancel", z.object({}), z.literal(true));
       handle("doc.read", z.object({ id }), note);
       handle(
         "edge.list",

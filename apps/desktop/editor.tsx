@@ -287,6 +287,11 @@ function Editor({ model: m }: { model: Model }) {
     };
   }, [m]);
   const [folded, fold] = useState(new Set<string>());
+  useEffect(() => {
+    const clear = () => fold(new Set());
+    window.addEventListener("reveal-block", clear);
+    return () => window.removeEventListener("reveal-block", clear);
+  }, []);
   let hidden = false;
   const d = m.doc;
   const index = useMemo(() => directory(m.docs), [m.docs]);

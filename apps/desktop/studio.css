@@ -282,3 +282,51 @@ main {
 .ProseMirror table {
   min-width: 0;
 }
+
+.results fieldset {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.results select {
+  background: var(--surface);
+  max-width: 174px;
+}
+.results label {
+  white-space: nowrap;
+}
+.results input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+.hits {
+  max-height: 48vh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.hit {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.hit button:first-child {
+  flex: 1;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 3px;
+  padding: 8px;
+}
+.hit small {
+  font-size: var(--small);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hit span {
+  white-space: pre-wrap;
+}
+.located {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

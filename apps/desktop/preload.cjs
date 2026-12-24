@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld("notes", {
     .find((arg) => arg.startsWith("--restored-theme="))
     ?.split("=")[1],
   backup: (args) => invoke("backup", args),
+  search: (query) => invoke("search.run", { query }),
+  cancelSearch: () => invoke("search.cancel", {}),
   tree: () => invoke("tree.list", {}),
   journal: (args) => invoke("journal", args),
   media: (key) => invoke("media.read", { key }),
