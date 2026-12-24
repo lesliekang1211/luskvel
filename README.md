@@ -1,5 +1,11 @@
 # Luskvel · Windows 离线开发版
 
+P2 增加块引用与嵌入、历史和回收站、完整工作空间备份。[实测与范围](docs/p2-evidence.md)
+
+- 块菜单可添加引用、嵌入或附件。左侧时钟打开历史与回收站，归档盒打开备份与迁移。
+- 自动备份需自行选择目录。备份包含仅本地内容，建议另存到独立磁盘。密码和一次显示的恢复密钥请分开保管。
+- 从完整包或指定的自动恢复点还原到空目录。完全退出后，在项目根目录运行 `node scripts/desktop.cjs --profile="D:\已还原"`，将路径换成刚才的还原目录。普通启动仍打开原工作空间。还原后按需重新配置 Python 和自动备份。
+
 P1.5 使用参考 VS Code 的灰蓝明暗主题。[设计规范](DESIGN.md) · [新版界面与实测](docs/p1.5-evidence.md) · [早期方案对照](design/p1.5/README.md)
 
 本机已经构建。打开项目根目录，运行 `pnpm start`。也可运行 `node scripts/desktop.cjs --manual-test` 试用独立的临时配置，该模式关窗直接退出。
@@ -34,6 +40,7 @@ go vet ./...
 $env:TEST_PYTHON = '1'
 pnpm test
 pnpm smoke
+pnpm smoke:p2
 python -X utf8 tests/adapter.py
 pnpm sdk
 go test -count=1 -v ./internal/storage

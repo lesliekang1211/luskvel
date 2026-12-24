@@ -20,6 +20,7 @@ import (
 
 type Store struct {
 	db, guard *sql.DB
+	root      string
 }
 type Entry struct {
 	ID     string `json:"id"`
@@ -78,12 +79,12 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	for _, sub := range []string{"assets", "staging"} {
+	for _, sub := range workspaceDirs {
 		if e = os.MkdirAll(filepath.Join(dir, sub), 0700); e != nil {
 			return nil, e
 		}
 	}
-	s := &Store{}
+	s := &Store{root: dir}
 	ok := false
 	defer func() {
 		if !ok {
@@ -114,14 +115,30 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	if version > 1 {
+	if version > schemaVersion {
 		return nil, errors.New("newer workspace format")
+	}
+	stamp := filepath.Join(dir, "desktop-release")
+	previous, err := os.ReadFile(stamp)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	changed := string(previous) != desktopRelease
+	if version > 0 && (version < schemaVersion || changed) {
+		if e = s.beforeUpgrade(ctx); e != nil {
+			return nil, e
+		}
 	}
 	if _, e = provider.Up(ctx); e != nil {
 		return nil, e
 	}
 	if e = s.initialize(ctx, prototype); e != nil {
 		return nil, e
+	}
+	if changed {
+		if e = RecordRelease(dir); e != nil {
+			return nil, e
+		}
 	}
 	ok = true
 	return s, nil
@@ -210,12 +227,21 @@ func (s *Store) Tree(ctx context.Context) (Tree, error) {
 	return t, rows.Err()
 }
 func (s *Store) Read(ctx context.Context, id string) (Document, error) {
+	return read(ctx, s.db, id)
+}
+
+type reader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func read(ctx context.Context, db reader, id string) (Document, error) {
 	d := Document{Blocks: []Block{}}
-	e := s.db.QueryRowContext(ctx, "SELECT "+columns+" FROM documents WHERE id=?", id).Scan(&d.ID, &d.Parent, &d.Title, &d.Rev)
+	e := db.QueryRowContext(ctx, "SELECT "+columns+" FROM documents WHERE id=?", id).Scan(&d.ID, &d.Parent, &d.Title, &d.Rev)
 	if e != nil {
 		return d, e
 	}
-	rows, e := s.db.QueryContext(ctx, "SELECT id,kind,content_json FROM blocks WHERE doc_id=? ORDER BY sort_key,id", id)
+	rows, e := db.QueryContext(ctx, "SELECT id,kind,content_json FROM blocks WHERE doc_id=? ORDER BY sort_key,id", id)
 	if e != nil {
 		return d, e
 	}

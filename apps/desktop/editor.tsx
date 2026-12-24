@@ -13,6 +13,9 @@ import "./style.css";
 import { Action, Icon, Logo, WindowControls } from "./ui";
 import { directory, Workspace, names, glyphs, SplitMode } from "./workspace";
 import { Model, type Block, type Kind } from "./model";
+import { Relations, LinkTools, Links } from "./relations";
+import "./reliability.css";
+import { BlockActions } from "./timeline";
 const schema = getSchema([StarterKit]);
 function TextBlock({
   block,
@@ -295,6 +298,9 @@ function Handle({
                 ))}
           </select>
         </label>
+        <BlockActions m={m} b={b} />
+        <strong>关联与复制</strong>
+        <LinkTools m={m} b={b} />
         <strong>在下方插入</strong>
         <div className="insert">
           {(Object.keys(names) as Kind[]).map((kind) => (
@@ -350,28 +356,31 @@ function Editor({ model: m }: { model: Model }) {
   const d = m.doc;
   const index = useMemo(() => directory(m.docs), [m.docs]);
   return (
-    <Workspace m={m} index={index}>
-      {d.blocks.map((b, i) => (
-        <section
-          className={b.kind}
-          key={b.id}
-          data-block={b.id}
-          id={"b-" + b.id}
-        >
-          <Handle m={m} b={b} i={i} index={index} />
-          {b.kind === "paragraph" || b.kind === "heading" ? (
-            <TextBlock
-              block={b}
-              change={(v) => m.edit(b, v)}
-              save={() => m.flush()}
-              add={() => m.add("paragraph", b.id)}
-            />
-          ) : (
-            <Source model={m} b={b} />
-          )}
-        </section>
-      ))}
-    </Workspace>
+    <Relations m={m}>
+      <Workspace m={m} index={index}>
+        {d.blocks.map((b, i) => (
+          <section
+            className={b.kind}
+            key={b.id + ":" + m.generation}
+            data-block={b.id}
+            id={"b-" + b.id}
+          >
+            <Handle m={m} b={b} i={i} index={index} />
+            {b.kind === "paragraph" || b.kind === "heading" ? (
+              <TextBlock
+                block={b}
+                change={(v) => m.edit(b, v)}
+                save={() => m.flush()}
+                add={() => m.add("paragraph", b.id)}
+              />
+            ) : (
+              <Source model={m} b={b} />
+            )}
+            <Links b={b} />
+          </section>
+        ))}
+      </Workspace>
+    </Relations>
   );
 }
 const root = createRoot(document.getElementById("root")!);

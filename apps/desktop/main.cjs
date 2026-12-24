@@ -9,11 +9,20 @@ const { connect } = require("./rpc.cjs");
 const hello = require("../../contracts/jsonrpc/hello.json");
 const manual = process.argv.includes("--manual-test");
 const smoke = process.argv.includes("--smoke");
+const profile = process.argv
+  .find((arg) => arg.startsWith("--profile="))
+  ?.slice(10);
+if (
+  profile &&
+  (!path.isAbsolute(profile) ||
+    !fs.existsSync(path.join(profile, "workspace", "workspace.db")))
+)
+  throw Error("无效的恢复目录");
 app.setPath(
   "userData",
   smoke || manual
     ? fs.mkdtempSync(path.join(app.getPath("temp"), "笔记 P1 "))
-    : path.join(app.getPath("appData"), "Luskvel-P0"),
+    : profile || path.join(app.getPath("appData"), "Luskvel-P0"),
 );
 if (manual)
   fs.writeFileSync(path.join(app.getPath("userData"), "exit-on-close"), "1");
@@ -74,6 +83,20 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "asset.attach" || method === "asset.export") {
+        const importing = method === "asset.attach";
+        const picked = importing
+          ? await dialog.showOpenDialog(w, {
+              properties: ["openFile"],
+              title: "添加本地附件（上限 64 MiB）",
+            })
+          : await dialog.showSaveDialog(w, {
+              title: "另存附件到新文件",
+              defaultPath: path.basename(params.name),
+            });
+        if (picked.canceled) return { value: false };
+        params.path = importing ? picked.filePaths[0] : picked.filePath;
+      }
       if (method === "run.start") {
         const result = await dialog.showMessageBox(w, {
           message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
@@ -103,6 +126,8 @@ else
     .whenReady()
     .then(async () => {
       await start();
+      const backups = require("./backup.cjs");
+      const appearance = backups.initial(app.getPath("userData"));
       w = new BrowserWindow({
         width: 1180,
         height: 870,
@@ -112,6 +137,7 @@ else
         autoHideMenuBar: true,
         webPreferences: {
           preload: path.join(__dirname, "preload.cjs"),
+          additionalArguments: ["--restored-theme=" + appearance],
           sandbox: true,
           backgroundThrottling: false,
           nodeIntegration: false,
@@ -156,7 +182,101 @@ else
         z.object({ workspace: id, active: id, docs: z.array(entry) }),
       );
       handle("doc.create", entry.pick({ parent: true, title: true }), id);
+      backups.install(w, trusted, (method, args) => call(method, args));
       handle("doc.open", z.object({ id }), note);
+      handle("doc.read", z.object({ id }), note);
+      handle(
+        "edge.list",
+        z.object({ id }),
+        z.array(
+          z.object({
+            slot: id,
+            src: id,
+            target: id,
+            kind: z.enum(["ref", "embed"]),
+            sourceDoc: id,
+            targetDoc: parent,
+            state: z.enum(["live", "gone", "trash"]),
+          }),
+        ),
+      );
+      const owned = z.object({ id, rev, block: id });
+      handle("asset.attach", owned, z.literal(true));
+      handle(
+        "asset.export",
+        z.object({
+          key: z.string().regex(/^[0-9a-f]{64}$/),
+          name: z.string().max(300),
+        }),
+        z.literal(true),
+      );
+      const version = z.object({
+        Key: id,
+        Doc: id,
+        Name: z.string(),
+        Title: z.string(),
+        Reason: z.string(),
+        Created: rev,
+        Count: rev,
+        Batch: parent,
+        Block: parent,
+      });
+      handle(
+        "journal",
+        z.object({
+          op: z.enum([
+            "tick",
+            "list",
+            "preview",
+            "name",
+            "restore",
+            "saveAs",
+            "trash",
+            "tree",
+            "removeBlock",
+            "recover",
+            "purge",
+            "deleteVersion",
+            "clearHistory",
+            "retention",
+          ]),
+          id: parent,
+          rev: rev.optional(),
+          key: id.optional(),
+          name: z.string().max(240).optional(),
+          block: id.optional(),
+          days: rev.optional(),
+          selected: z.array(id).optional(),
+        }),
+        z.object({
+          Active: parent,
+          Versions: z.array(version).nullable(),
+          Trash: z.array(version).nullable(),
+          Preview: z.array(block).nullable(),
+          Days: rev,
+          Attachments: z
+            .array(z.object({ Block: id, Name: z.string(), Hash: z.string() }))
+            .nullable(),
+        }),
+      );
+      handle(
+        "edge.add",
+        owned.extend({ kind: z.enum(["ref", "embed"]), target: id }),
+        z.literal(true),
+      );
+      for (const method of ["edge.remove", "embed.detach"])
+        handle(method, owned, z.literal(true));
+      handle(
+        "block.copy",
+        z.object({
+          id,
+          rev,
+          target: parent,
+          targetRev: rev,
+          selected: z.array(id),
+        }),
+        z.object({ id, ids: z.record(id, id) }),
+      );
       handle(
         "doc.apply",
         entry.extend({

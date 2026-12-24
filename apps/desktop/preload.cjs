@@ -16,9 +16,22 @@ async function invoke(method, params) {
   return value;
 }
 contextBridge.exposeInMainWorld("notes", {
+  initialTheme: process.argv
+    .find((arg) => arg.startsWith("--restored-theme="))
+    ?.split("=")[1],
+  backup: (args) => invoke("backup", args),
   tree: () => invoke("tree.list", {}),
+  journal: (args) => invoke("journal", args),
+  attach: (args) => invoke("asset.attach", args),
+  exportFile: (args) => invoke("asset.export", args),
   create: (parent, title) => invoke("doc.create", { parent, title }),
   open: (id) => invoke("doc.open", { id }),
+  read: (id) => invoke("doc.read", { id }),
+  edges: (id) => invoke("edge.list", { id }),
+  link: (params) => invoke("edge.add", params),
+  unlink: (params, detach) =>
+    invoke(detach ? "embed.detach" : "edge.remove", params),
+  copy: (params) => invoke("block.copy", params),
   save: (n) => invoke("doc.apply", n),
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),

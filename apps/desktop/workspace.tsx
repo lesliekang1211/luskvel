@@ -7,6 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import type { Model, Entry, Kind } from "./model";
+import { CopyDocument } from "./relations";
+import { Timeline } from "./timeline";
+import { Backups } from "./backup";
 import {
   Action,
   Icon,
@@ -588,6 +591,8 @@ export function Workspace({
             aria-pressed={inspecting}
             onClick={toggleSide}
           />
+          <Timeline m={m} />
+          <Backups m={m} />
           <Action
             className="bottom"
             label="切换专注模式 · F8"
@@ -700,6 +705,7 @@ export function Workspace({
               onToggle={(e) => organizing(e.newState === "open")}
             >
               <strong>整理文档</strong>
+              <CopyDocument m={m} />
               <Action
                 icon="up"
                 label="文档上移"
