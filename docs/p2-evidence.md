@@ -1,5 +1,9 @@
 # P2 · 本地数据可靠性验证
 
+## 合并前复验
+
+在 31a24ea 复跑构建、开启 Python 的测试、pnpm smoke 和 pnpm smoke:p2。Go 测试与 7 项 Node 测试全部通过。Electron 实测停笔、持续输入、手动保存分别为 543、2011、5 ms。复验跨文档引用与恢复、导出导入、重启补做及移走原备份后的重开。下列硬件、时长和规模限制仍保留。
+
 使用合成数据、临时 SQLite 库与项目 Electron。P1.5 已在 main 的 6505aeb 合并，P2 在独立分支开发。桌面端先 pnpm build，再设置 TEST_PYTHON=1 运行 pnpm test、pnpm smoke。新增 [Electron 场景](../tests/p2.cjs) 用下列命令执行。
 
 ```powershell
