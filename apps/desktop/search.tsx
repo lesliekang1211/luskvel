@@ -51,7 +51,20 @@ function range(id: string, start: number, end: number) {
       first = false;
     }
     if (node.isText || node.isLeaf) {
-      const len = node.isText ? node.text!.length : 1;
+      const math = node.type.name === "inlineMath";
+      const len = node.isText
+        ? node.text!.length
+        : math
+          ? node.attrs.rawLatex.length + 2
+          : 1;
+      if (math) {
+        if (start < offset + len && end > offset) {
+          from = pos;
+          to = pos + 1;
+        }
+        offset += len;
+        return;
+      }
       if (start >= offset && start < offset + len) from = pos + start - offset;
       if (end > offset && end <= offset + len) to = pos + end - offset;
       offset += len;
@@ -120,7 +133,11 @@ function replace(m: Model, hits: Hit[], replacement: string) {
         throw Error();
       if (tr) {
         const r = range(id, h.Start, h.End);
-        if (!r || !tr.doc.resolve(r.from).sameParent(tr.doc.resolve(r.to)))
+        if (
+          !r ||
+          tr.doc.nodeAt(r.from)?.type.name === "inlineMath" ||
+          !tr.doc.resolve(r.from).sameParent(tr.doc.resolve(r.to))
+        )
           throw Error();
         tr.insertText(replacement, r.from, r.to);
       }

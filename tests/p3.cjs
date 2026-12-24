@@ -5,7 +5,7 @@ const fs = require("node:fs"),
 const suite = process.env.LUSKVEL_TEST_SUITE;
 if (!suite) throw Error("Use p3-run.cjs");
 const init = process.argv.includes("--manual-test");
-const dir = path.resolve("docs/p3");
+const dir = process.env.LUSKVEL_P3_SHOTS || path.resolve("docs/p3");
 fs.mkdirSync(dir, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 app.once("browser-window-created", (_, w) => {

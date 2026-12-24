@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { Rich } from "./rich";
 import "./studio.css";
-import katex from "katex";
+import { Equation } from "./formula";
 import "katex/dist/katex.min.css";
 import "./tokens.css";
 import "./style.css";
@@ -12,23 +12,17 @@ import { Model, type Block, type Kind } from "./model";
 import { Relations, LinkTools, Links } from "./relations";
 import "./reliability.css";
 import { BlockActions } from "./timeline";
-function Source({ model: m, b }: { model: Model; b: Block }) {
-  const math = useRef<HTMLDivElement>(null);
-  const source = useRef<HTMLTextAreaElement>(null);
-  const [expanded, expand] = useState(!b.text);
+function Source({ model, b }: { model: Model; b: Block }) {
+  return b.kind === "formula" ? (
+    <Equation model={model} b={b} />
+  ) : (
+    <Python model={model} b={b} />
+  );
+}
+function Python({ model: m, b }: { model: Model; b: Block }) {
   const [result, show] = useState<{ text: string; code: string }>();
   const [running, busy] = useState(false);
   const [message, notify] = useState("");
-  const python = b.kind === "python";
-  useEffect(() => {
-    if (math.current)
-      katex.render(b.text, math.current, {
-        throwOnError: false,
-        displayMode: true,
-        trust: false,
-        maxSize: 10,
-      });
-  }, [b.text]);
   async function run() {
     if (running) return;
     const id = m.doc.id,
@@ -48,25 +42,11 @@ function Source({ model: m, b }: { model: Model; b: Block }) {
     }
   }
   return (
-    <div className={"source" + (!python && !expanded ? " preview" : "")}>
+    <div className="source">
       <div className="source-title">
-        <Icon name={glyphs[b.kind]} />
-        {names[b.kind]}
-        {!python && (
-          <Action
-            label={expanded ? "收起源码" : "编辑公式"}
-            className="end"
-            icon={expanded ? "up" : "pen"}
-            aria-expanded={expanded}
-            onClick={() => {
-              if (!expanded) source.current?.focus({ preventScroll: true });
-              expand(!expanded);
-            }}
-          >
-            {expanded ? "收起源码" : "编辑公式"}
-          </Action>
-        )}
-        {python && (
+        <Icon name="code" />
+        Python
+        {
           <Action
             icon="play"
             label="在本机运行"
@@ -76,22 +56,17 @@ function Source({ model: m, b }: { model: Model; b: Block }) {
           >
             {running ? "运行中…" : "在本机运行"}
           </Action>
-        )}
+        }
       </div>
       <textarea
-        ref={source}
-        tabIndex={python || expanded ? 0 : -1}
-        onFocus={() => {
-          if (!python) expand(true);
-        }}
-        aria-label={names[b.kind]}
-        rows={python ? 2 : 1}
-        placeholder={python ? "输入 Python 代码" : "输入 LaTeX 公式"}
+        aria-label="Python"
+        rows={2}
+        placeholder="输入 Python 代码"
         spellCheck={false}
         value={b.text}
         onChange={(e) => m.edit(b, e.target.value)}
       />
-      {python ? (
+      {
         <div className="output" aria-live="polite">
           <div>
             <Icon name="terminal" size={15} />
@@ -113,13 +88,7 @@ function Source({ model: m, b }: { model: Model; b: Block }) {
           </div>
           <pre>{result?.text}</pre>
         </div>
-      ) : (
-        <div
-          className="math"
-          ref={math}
-          onDoubleClick={() => source.current?.focus({ preventScroll: true })}
-        />
-      )}
+      }
     </div>
   );
 }
@@ -274,7 +243,7 @@ function Editor({ model: m }: { model: Model }) {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (!e.isComposing) void m.flush();
+        if (!e.isComposing && m.finishFormula?.() !== false) void m.flush();
       }
     };
     window.addEventListener("keydown", key, true);
@@ -301,10 +270,10 @@ function Editor({ model: m }: { model: Model }) {
         m={m}
         index={index}
         mirror={(split) =>
-          d.blocks.map((b) => (
+          d.blocks.map((b, i) => (
             <div
               className={"second " + b.kind}
-              key={b.id + ":" + m.generation}
+              key={(b.id || "pending-" + i) + ":" + m.generation}
               data-copy={b.id}
             >
               {b.kind === "paragraph" || b.kind === "heading" ? (
@@ -336,7 +305,7 @@ function Editor({ model: m }: { model: Model }) {
                   void m.reorder(from, b.id);
                 }
               }}
-              key={b.id + ":" + m.generation}
+              key={(b.id || "pending-" + i) + ":" + m.generation}
               data-block={b.id}
               id={"b-" + b.id}
             >

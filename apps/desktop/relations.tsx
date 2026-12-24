@@ -1,3 +1,4 @@
+import { Preview } from "./formula";
 import {
   createContext,
   useContext,
@@ -348,6 +349,8 @@ function Related({ edge: e, path }: { edge: Edge; path: string[] }) {
                 保存到来源
               </button>
             </div>
+          ) : b.kind === "formula" ? (
+            <Preview raw={b.text} />
           ) : (
             <p>{embed ? b.text : b.text.slice(0, 90)}</p>
           )}

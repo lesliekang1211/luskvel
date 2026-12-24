@@ -161,7 +161,7 @@ function Outline({ m, dismiss }: { m: Model; dismiss: () => void }) {
       {headings.length ? (
         headings.map((b, i) => (
           <button
-            key={b.id}
+            key={b.id || "pending-" + i}
             onClick={() => {
               dismiss();
               const el = document.getElementById("b-" + b.id);
@@ -169,7 +169,9 @@ function Outline({ m, dismiss }: { m: Model; dismiss: () => void }) {
               requestAnimationFrame(() =>
                 el?.scrollIntoView({ block: "center" }),
               );
-              el?.querySelector<HTMLElement>(".ProseMirror,textarea")?.focus({
+              el?.querySelector<HTMLElement>(
+                ".ProseMirror,.equation,textarea",
+              )?.focus({
                 preventScroll: true,
               });
             }}
