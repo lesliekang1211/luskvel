@@ -3,7 +3,7 @@ const { app, dialog } = require("electron");
 const assert = require("node:assert/strict");
 const path = require("node:path"),
   fs = require("node:fs");
-const dir = path.resolve("docs/p2");
+const dir = process.env.LUSKVEL_SHOTS||path.resolve("docs/p2");
 fs.mkdirSync(dir, { recursive: true });
 const reopen = process.argv.includes("--reopen"),
   offline = process.argv.includes("--offline");

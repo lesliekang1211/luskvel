@@ -37,6 +37,7 @@ const block = z.object({
   id,
   kind: z.enum(["heading", "paragraph", "formula", "python"]),
   text,
+  rich: z.string().max(1600000).optional(),
 });
 const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
@@ -83,6 +84,32 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "media.read" || method === "media.paste") {
+        const stage = await fs.promises.mkdtemp(
+          path.join(app.getPath("userData"), "media-"),
+        );
+        const file = path.join(stage, "粘贴图片.png");
+        try {
+          if (method === "media.read") {
+            await call("asset.export", { key: params.key, path: file });
+            return { value: await fs.promises.readFile(file) };
+          }
+          const { bytes, ...owner } = params;
+          if (
+            bytes.length > 64 * 1024 * 1024 ||
+            !Buffer.from(bytes.subarray(0, 8)).equals(
+              Buffer.from("89504e470d0a1a0a", "hex"),
+            )
+          )
+            throw Error();
+          await fs.promises.writeFile(file, bytes);
+          return {
+            value: await call("asset.attach", { ...owner, path: file }),
+          };
+        } finally {
+          await fs.promises.rm(stage, { recursive: true, force: true });
+        }
+      }
       if (method === "asset.attach" || method === "asset.export") {
         const importing = method === "asset.attach";
         const picked = importing
@@ -201,6 +228,16 @@ else
         ),
       );
       const owned = z.object({ id, rev, block: id });
+      handle(
+        "media.read",
+        z.object({ key: z.string().regex(/^[a-f0-9]{64}$/) }),
+        z.unknown(),
+      );
+      handle(
+        "media.paste",
+        owned.extend({ bytes: z.instanceof(Uint8Array) }),
+        z.literal(true),
+      );
       handle("asset.attach", owned, z.literal(true));
       handle(
         "asset.export",

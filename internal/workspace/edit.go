@@ -67,6 +67,9 @@ func (s *Store) Apply(ctx context.Context, d Document) (Document, error) {
 	}
 	d.Blocks = append([]Block{}, d.Blocks...)
 	for i, b := range d.Blocks {
+		if b.Rich != "" && (len(b.Rich) > 1600000 || !json.Valid([]byte(b.Rich)) || b.Kind == "formula" || b.Kind == "python") {
+			return Document{}, ErrInvalid
+		}
 		if utf8.RuneCountInString(b.Text) > 200000 {
 			return Document{}, ErrInvalid
 		}
@@ -84,14 +87,14 @@ func (s *Store) Apply(ctx context.Context, d Document) (Document, error) {
 			continue
 		}
 		j, ok := prior[b.ID]
-		if !ok || old.Blocks[j].Kind != b.Kind {
+		if !ok || (old.Blocks[j].Kind != b.Kind && !((old.Blocks[j].Kind == "paragraph" || old.Blocks[j].Kind == "heading") && (b.Kind == "paragraph" || b.Kind == "heading"))) {
 			return Document{}, ErrInvalid
 		}
 		delete(prior, b.ID)
 		if i == j && old.Blocks[j] == b {
 			continue
 		}
-		if _, e = tx.ExecContext(ctx, "UPDATE blocks SET sort_key=?,content_json=?,rev=rev+1 WHERE id=? AND doc_id=?", i, encode(b), b.ID, d.ID); e != nil {
+		if _, e = tx.ExecContext(ctx, "UPDATE blocks SET sort_key=?,kind=?,content_json=?,rev=rev+1 WHERE id=? AND doc_id=?", i, b.Kind, encode(b), b.ID, d.ID); e != nil {
 			return Document{}, e
 		}
 	}

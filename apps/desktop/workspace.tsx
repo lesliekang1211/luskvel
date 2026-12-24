@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Model, Entry, Kind } from "./model";
 import { CopyDocument } from "./relations";
+import { Tools } from "./rich";
 import { Timeline } from "./timeline";
 import { Backups } from "./backup";
 import {
@@ -394,29 +395,117 @@ export function Workspace({
   m,
   index,
   children,
+  mirror,
 }: {
   m: Model;
   index: Directory;
   children: ReactNode;
+  mirror: (split: boolean) => ReactNode;
 }) {
   const { theme, choose } = useTheme();
   const d = m.doc;
-  const [hidden, hide] = useState(innerWidth < 740),
-    [inspecting, inspect] = useState(innerWidth >= 1080);
+  const memory = "layout." + m.workspace;
+  const [saved] = useState(() =>
+    JSON.parse(localStorage.getItem(memory) ?? "{}"),
+  );
+  const [horizontal, orient] = useState<boolean>(saved.horizontal ?? false);
+  const [pin, pins] = useState<string[]>(saved.pin ?? []);
+  const [closed, remember] = useState<string[]>(saved.closed ?? []);
+  const [sizes, resizePanels] = useState<number[]>(saved.sizes ?? [224, 258]);
+  const right = useRef<HTMLDivElement>(null);
+  const drag = useRef("");
+  const [hidden, hide] = useState<boolean>(saved.hidden ?? innerWidth < 740),
+    [inspecting, inspect] = useState<boolean>(
+      saved.inspecting ?? innerWidth >= 1080,
+    );
   const [narrow, resize] = useState(innerWidth < 1080);
   const [compact, shrink] = useState(innerWidth < 740);
-  const [split, dual] = useState(false),
-    [zen, focus] = useState(false),
+  const [split, dual] = useState<boolean>(saved.split ?? false),
+    [zen, focus] = useState<boolean>(saved.zen ?? false),
     [search, find] = useState(false);
-  const [tabs, setTabs] = useState([d.id]);
+  const [tabs, setTabs] = useState<string[]>(() =>
+    Array.from(new Set<string>([...(saved.tabs ?? []), d.id])).filter((id) =>
+      index.byId.has(id),
+    ),
+  );
+  useEffect(() => {
+    localStorage.setItem(
+      memory,
+      JSON.stringify({
+        tabs,
+        hidden,
+        inspecting,
+        split,
+        zen,
+        horizontal,
+        pin,
+        closed,
+        sizes,
+      }),
+    );
+  }, [tabs, hidden, inspecting, split, zen, horizontal, pin, closed, sizes]);
+  function restoreTab() {
+    const id = closed.find((id) => index.byId.has(id) && !tabs.includes(id));
+    if (id) {
+      remember(closed.filter((k) => k !== id));
+      void m.open(id);
+    }
+  }
+  function grip(i: number) {
+    return (
+      <div
+        className="grip"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={i ? "调整信息栏" : "调整文档树"}
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            resizePanels(
+              sizes.map((v, k) =>
+                i === k
+                  ? Math.min(
+                      380,
+                      Math.max(
+                        168,
+                        i ? innerWidth - e.clientX : e.clientX - 48,
+                      ),
+                    )
+                  : v,
+              ),
+            );
+        }}
+      />
+    );
+  }
+  function storePosition() {
+    function anchor(el: HTMLElement | null) {
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const target = [
+        ...el.querySelectorAll<HTMLElement>("[data-block],[data-copy]"),
+      ].find((b) => b.getBoundingClientRect().bottom > top);
+      return {
+        id: target?.dataset.block ?? target?.dataset.copy,
+        offset: target ? target.getBoundingClientRect().top - top : 0,
+        y: el.scrollTop,
+      };
+    }
+    localStorage.setItem(
+      memory + d.id,
+      JSON.stringify([anchor(scroll.current), anchor(right.current)]),
+    );
+  }
+
   async function closeTab(id: string) {
-    if (tabs.length < 2) return;
+    if (tabs.length < 2 || pin.includes(id)) return;
     if (id === d.id) {
       const at = tabs.indexOf(id);
       const next = tabs[at + 1] ?? tabs[at - 1];
       await m.open(next);
       if (m.doc.id !== next) return;
     }
+    remember((v) => [id, ...v.filter((k) => k !== id)].slice(0, 20));
     setTabs((t) => t.filter((item) => item !== id));
   }
   const [filter, filterTree] = useState("");
@@ -451,7 +540,31 @@ export function Workspace({
     } else inspect(!inspecting);
   }
   useLayoutEffect(() => {
-    scroll.current?.scrollTo(0, 0);
+    const [a, b] = JSON.parse(localStorage.getItem(memory + d.id) ?? "[0,0]");
+    function restore(
+      el: HTMLElement | null,
+      x: { id: string; y: number; offset: number } | number,
+    ) {
+      if (!el) return;
+      if (!x || typeof x === "number") {
+        el.scrollTop = x || 0;
+        return;
+      }
+      const item =
+        x.id &&
+        el.querySelector<HTMLElement>(
+          '[data-block="' + x.id + '"],[data-copy="' + x.id + '"]',
+        );
+      el.scrollTop =
+        item && x.y
+          ? el.scrollTop +
+            item.getBoundingClientRect().top -
+            el.getBoundingClientRect().top -
+            x.offset
+          : x.y;
+    }
+    restore(scroll.current, a);
+    restore(right.current, b);
     setTabs((t) => (t.includes(d.id) ? t : [...t, d.id]));
     dismiss();
   }, [d.id]);
@@ -475,6 +588,14 @@ export function Workspace({
     };
     const key = (e: KeyboardEvent) => {
       if (e.isComposing || search || m.locked || m.draining) return;
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        restoreTab();
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        void closeTab(d.id);
+      }
       if (e.ctrlKey && e.key.toLowerCase() === "p") {
         e.preventDefault();
         find(true);
@@ -494,7 +615,7 @@ export function Workspace({
       window.removeEventListener("resize", update);
       window.removeEventListener("keydown", key);
     };
-  }, [narrow, compact, search, m]);
+  }, [narrow, compact, search, m, closed, tabs, pin, d.id]);
   const bad = /失败|冲突|请检查/.test(m.status);
   const count = d.blocks.reduce((n, b) => n + b.text.length, 0);
   const activeTitle = d.title || "未命名文档";
@@ -515,6 +636,12 @@ export function Workspace({
         zen ? "zen" : "",
         split ? "dual" : "",
       ].join(" ")}
+      style={
+        {
+          "--sidebar-width": sizes[0] + "px",
+          "--inspector-width": sizes[1] + "px",
+        } as React.CSSProperties
+      }
       inert={m.locked || m.draining}
       onCompositionStartCapture={() => m.composition(true)}
       onCompositionEndCapture={() => m.composition(false)}
@@ -633,6 +760,7 @@ export function Workspace({
           )}
           <Outline m={m} dismiss={dismiss} />
         </aside>
+        {!hidden && !compact && !zen && grip(0)}
         <main>
           <div className="tabs" aria-label="本次打开的文档">
             {tabs.map((id) => {
@@ -640,16 +768,39 @@ export function Workspace({
                 d.id === id ? activeTitle : index.byId.get(id)?.title;
               return (
                 title && (
-                  <div className="tab" key={id}>
+                  <div
+                    className="tab"
+                    key={id}
+                    draggable
+                    onDragStart={() => (drag.current = id)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      const t = tabs.filter((k) => k !== drag.current);
+                      if (tabs.includes(drag.current)) {
+                        t.splice(tabs.indexOf(id), 0, drag.current);
+                        setTabs(t);
+                      }
+                      drag.current = "";
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      pins((v) =>
+                        v.includes(id) ? v.filter((k) => k !== id) : [...v, id],
+                      );
+                    }}
+                  >
                     <button
-                      title={title}
+                      title={title + " · 右键固定或取消固定"}
                       aria-current={id === d.id}
                       onClick={() => open(id)}
                     >
-                      <Icon name="file" size={15} />
+                      <Icon
+                        name={pin.includes(id) ? "lock" : "file"}
+                        size={15}
+                      />
                       <span>{title}</span>
                     </button>
-                    {tabs.length > 1 && (
+                    {tabs.length > 1 && !pin.includes(id) && (
                       <Action
                         icon="x"
                         label={"关闭标签 · " + title}
@@ -666,6 +817,11 @@ export function Workspace({
               label="打开其他文档"
               onClick={() => find(true)}
             />
+            {closed.length > 0 && (
+              <button title="Ctrl+Shift+T" onClick={restoreTab}>
+                恢复标签
+              </button>
+            )}
           </div>
           <div className="toolbar">
             <Action label="切换文档树" icon="panel" onClick={toggleNav} />
@@ -753,8 +909,14 @@ export function Workspace({
             <i />
             <Action
               id="split"
+              onContextMenu={(e) => {
+                e.preventDefault();
+                orient(!horizontal);
+                dual(true);
+              }}
               icon="split"
               label="左右同步编辑正文"
+              title="切换同步编辑 · 右键切换分屏方向"
               aria-pressed={split}
               onClick={() => dual(!split)}
             />
@@ -781,51 +943,72 @@ export function Workspace({
               {bad ? "重试保存" : "保存"}
             </Action>
           </div>
-          <div ref={scroll} className="scroll">
-            <article>
-              <input
-                className="title"
-                aria-label="文档标题"
-                title={d.title}
-                placeholder="文档标题"
-                maxLength={200}
-                value={d.title}
-                aria-invalid={!d.title.trim()}
-                onChange={(e) => m.rename(e.target.value)}
-              />
-              {!d.title.trim() && (
-                <div className="invalid">
-                  请填写文档标题，当前修改尚未保存。
-                </div>
-              )}
-              <div className="metadata">
-                <Icon name="folder" size={14} />
-                <span>{parent?.title || "笔记本根目录"}</span>
-                <i /> {d.blocks.length} 个内容块{" "}
-                {split && (
-                  <>
-                    <i />
-                    正文左右同步
-                  </>
+          <Tools m={m} />
+          <div className={"sheets" + (horizontal ? " stacked" : "")}>
+            <div
+              ref={scroll}
+              onScroll={storePosition}
+              className="scroll primary"
+            >
+              <article>
+                <input
+                  className="title"
+                  aria-label="文档标题"
+                  title={d.title}
+                  placeholder="文档标题"
+                  maxLength={200}
+                  value={d.title}
+                  aria-invalid={!d.title.trim()}
+                  onChange={(e) => m.rename(e.target.value)}
+                />
+                {!d.title.trim() && (
+                  <div className="invalid">
+                    请填写文档标题，当前修改尚未保存。
+                  </div>
                 )}
-              </div>
-              <SplitMode value={split}>{children}</SplitMode>
-              <footer>
-                {(Object.keys(names) as Kind[]).map((kind) => (
-                  <Action
-                    key={kind}
-                    data-add={kind}
-                    label={"添加" + names[kind]}
-                    icon={glyphs[kind]}
-                    onClick={() => m.add(kind)}
-                  >
-                    {names[kind]}
-                  </Action>
-                ))}
-              </footer>
-            </article>
+                <div className="metadata">
+                  <Icon name="folder" size={14} />
+                  <span>{parent?.title || "笔记本根目录"}</span>
+                  <i /> {d.blocks.length} 个内容块{" "}
+                  {split && (
+                    <>
+                      <i />
+                      <button onClick={() => orient(!horizontal)}>
+                        {horizontal ? "切换左右分屏" : "切换上下分屏"}
+                      </button>
+                    </>
+                  )}
+                </div>
+                <SplitMode value={split}>{children}</SplitMode>
+                <footer>
+                  {(Object.keys(names) as Kind[]).map((kind) => (
+                    <Action
+                      key={kind}
+                      data-add={kind}
+                      label={"添加" + names[kind]}
+                      icon={glyphs[kind]}
+                      onClick={() => m.add(kind)}
+                    >
+                      {names[kind]}
+                    </Action>
+                  ))}
+                </footer>
+              </article>
+            </div>
+            <div
+              className="scroll mirror"
+              ref={right}
+              onScroll={storePosition}
+              aria-hidden={!split}
+            >
+              <article>
+                <h1>{d.title}</h1>
+                {mirror(split)}
+              </article>
+            </div>
           </div>
         </main>
+        {inspecting && !narrow && !zen && grip(1)}
         {!zen && ((compact && !hidden) || (narrow && inspecting)) && (
           <button className="shade" aria-label="收起浮层" onClick={dismiss} />
         )}

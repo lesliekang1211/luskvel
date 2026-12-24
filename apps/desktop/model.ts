@@ -1,5 +1,5 @@
 export type Kind = "paragraph" | "heading" | "formula" | "python";
-export type Block = { id: string; kind: Kind; text: string };
+export type Block = { id: string; kind: Kind; text: string; rich?: string };
 export type Entry = { id: string; parent: string; title: string; rev: number };
 export type Note = Entry & { blocks: Block[] };
 export type Edge = {
@@ -14,42 +14,71 @@ export type Edge = {
 type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
-    notes: import("./timeline").JournalAPI & {
-      initialTheme?: string;
-      backup: (
-        args: import("./backup").Request,
-      ) => Promise<import("./backup").Report>;
-      onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
-      tree(): Promise<{ active: string; docs: Entry[] }>;
-      create(parent: string, title: string): Promise<string>;
-      open(id: string): Promise<Note>;
-      read(id: string): Promise<Note>;
-      edges(id: string): Promise<Edge[]>;
-      link(
-        args: Move & { block: string; kind: Edge["kind"] },
-      ): Promise<boolean>;
-      unlink(
-        args: { id: string; rev: number; block: string },
-        detach: boolean,
-      ): Promise<boolean>;
-      copy(
-        args: Move & { targetRev: number; selected: string[] },
-      ): Promise<{ id: string; ids: Record<string, string> }>;
-      save(n: Note): Promise<Note>;
-      moveDoc(m: Move & { position: number }): Promise<boolean>;
-      moveBlock(
-        m: Move & { block: string; targetRev: number },
-      ): Promise<boolean>;
-      run(id: string, code: string): Promise<string>;
-      subscribe(
-        fn: (event: { ids: string[]; seq: number }) => void,
-      ): () => void;
-    };
+    notes: {
+      media: (key: string) => Promise<Uint8Array>;
+      pasteImage: (args: {
+        id: string;
+        rev: number;
+        block: string;
+        bytes: Uint8Array;
+      }) => Promise<boolean>;
+    } & import("./timeline").JournalAPI & {
+        initialTheme?: string;
+        backup: (
+          args: import("./backup").Request,
+        ) => Promise<import("./backup").Report>;
+        onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
+        tree(): Promise<{ workspace: string; active: string; docs: Entry[] }>;
+        create(parent: string, title: string): Promise<string>;
+        open(id: string): Promise<Note>;
+        read(id: string): Promise<Note>;
+        edges(id: string): Promise<Edge[]>;
+        link(
+          args: Move & { block: string; kind: Edge["kind"] },
+        ): Promise<boolean>;
+        unlink(
+          args: { id: string; rev: number; block: string },
+          detach: boolean,
+        ): Promise<boolean>;
+        copy(
+          args: Move & { targetRev: number; selected: string[] },
+        ): Promise<{ id: string; ids: Record<string, string> }>;
+        save(n: Note): Promise<Note>;
+        moveDoc(m: Move & { position: number }): Promise<boolean>;
+        moveBlock(
+          m: Move & { block: string; targetRev: number },
+        ): Promise<boolean>;
+        run(id: string, code: string): Promise<string>;
+        subscribe(
+          fn: (event: { ids: string[]; seq: number }) => void,
+        ): () => void;
+      };
   }
 }
 const api = window.notes;
 export class Model {
   generation = 0;
+  chosen = new Set<string>();
+  workspace = "";
+  reorder(from: string, to: string) {
+    return this.structure(async () => {
+      const blocks = this.doc.blocks;
+      const items = blocks.filter(
+        (b) =>
+          b.id === from || (this.chosen.has(from) && this.chosen.has(b.id)),
+      );
+      if (items.some((b) => b.id === to)) return;
+      const left = blocks.filter((b) => !items.includes(b));
+      left.splice(
+        left.findIndex((b) => b.id === to),
+        0,
+        ...items,
+      );
+      this.doc.blocks = left;
+      this.dirty();
+      await this.flush();
+    });
+  }
   doc!: Note;
   docs: Entry[] = [];
   render = () => {};
@@ -62,6 +91,7 @@ export class Model {
   static async start() {
     const m = new Model();
     const tree = await api.tree();
+    m.workspace = tree.workspace;
     m.docs = tree.docs;
     m.doc = await api.open(tree.active);
     return m;
@@ -199,6 +229,8 @@ export class Model {
   }
   async load(id: string) {
     this.doc = await api.open(id);
+    this.chosen.clear();
+    this.generation++;
     this.report("已打开");
   }
   open(id: string) {
@@ -269,11 +301,13 @@ export class Model {
             return;
           document
             .querySelector<HTMLElement>(
-              '[data-block="' +
+              (fromMirror && document.querySelector(".layout.dual")
+                ? '[data-copy="'
+                : '[data-block="') +
                 b.id +
                 '"] ' +
                 (fromMirror && document.querySelector(".layout.dual")
-                  ? ".mirror .ProseMirror"
+                  ? ".ProseMirror"
                   : ":is(.ProseMirror,textarea)"),
             )
             ?.focus();

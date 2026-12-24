@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld("notes", {
   backup: (args) => invoke("backup", args),
   tree: () => invoke("tree.list", {}),
   journal: (args) => invoke("journal", args),
+  media: (key) => invoke("media.read", { key }),
+  pasteImage: (args) => invoke("media.paste", args),
   attach: (args) => invoke("asset.attach", args),
   exportFile: (args) => invoke("asset.export", args),
   create: (parent, title) => invoke("doc.create", { parent, title }),

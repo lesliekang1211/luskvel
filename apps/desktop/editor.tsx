@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState, useRef, useContext } from "react";
 import { createRoot } from "react-dom/client";
-import { getSchema } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import { EditorView } from "@tiptap/pm/view";
-import { EditorState } from "@tiptap/pm/state";
-import { history, undo, redo } from "@tiptap/pm/history";
-import { keymap } from "@tiptap/pm/keymap";
+import { Rich } from "./rich";
+import "./studio.css";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import "./tokens.css";
@@ -16,101 +12,6 @@ import { Model, type Block, type Kind } from "./model";
 import { Relations, LinkTools, Links } from "./relations";
 import "./reliability.css";
 import { BlockActions } from "./timeline";
-const schema = getSchema([StarterKit]);
-function TextBlock({
-  block,
-  change,
-  save,
-  add,
-}: {
-  block: Block;
-  change: (s: string) => void;
-  save: () => void;
-  add: () => void;
-}) {
-  const panes = useRef<HTMLDivElement>(null);
-  const split = useContext(SplitMode);
-  useEffect(() => {
-    const views: EditorView[] = [];
-    const p = schema.node(
-      "paragraph",
-      null,
-      block.text ? [schema.text(block.text)] : [],
-    );
-    const state = EditorState.create({
-      doc: schema.node("doc", null, [p]),
-      plugins: [
-        history(),
-        keymap({
-          "Mod-z": undo,
-          "Mod-y": redo,
-          "Mod-Shift-z": redo,
-          "Mod-s": () => {
-            void save();
-            return true;
-          },
-          Enter: () => {
-            add();
-            return true;
-          },
-        }),
-      ],
-    });
-    for (const el of panes.current!.children) {
-      const view: EditorView = new EditorView(el, {
-        attributes: {
-          tabindex: views.length ? "-1" : "0",
-          "aria-label":
-            names[block.kind] + (views.length ? " · 同步栏" : " · 主栏"),
-          role: "textbox",
-          "aria-multiline": "true",
-          "data-placeholder":
-            block.kind === "heading" ? "输入标题" : "开始写作…",
-        },
-        handlePaste(view, event) {
-          const plain = event.clipboardData?.getData("text/plain");
-          if (!plain) return false;
-          view.dispatch(view.state.tr.insertText(plain));
-          return true;
-        },
-        state,
-        dispatchTransaction(tr) {
-          if (
-            tr.doc.childCount !== 1 ||
-            tr.doc.firstChild?.type.name !== "paragraph" ||
-            tr.doc.firstChild.content.content.some(
-              (n) => !n.isText || n.marks.length,
-            )
-          )
-            return;
-          const next = view.state.apply(tr);
-          for (const other of views) {
-            if (other === view) other.updateState(next);
-            else if (tr.docChanged) {
-              const selection = other.state.selection.map(next.doc, tr.mapping);
-              other.updateState(next.apply(next.tr.setSelection(selection)));
-            }
-          }
-          if (tr.docChanged) change(next.doc.textContent);
-        },
-      });
-      views.push(view);
-    }
-    return () => views.forEach((v) => v.destroy());
-  }, [block.id]);
-  useEffect(() => {
-    const second = panes.current?.querySelector<HTMLElement>(
-      ".mirror .ProseMirror",
-    );
-    if (second) second.tabIndex = split ? 0 : -1;
-  }, [split, block.id]);
-  return (
-    <div ref={panes} className="panes">
-      <div />
-      <div className="mirror" aria-hidden={!split} />
-    </div>
-  );
-}
 function Source({ model: m, b }: { model: Model; b: Block }) {
   const math = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLTextAreaElement>(null);
@@ -236,7 +137,22 @@ function Handle({
   const [shown, toggle] = useState(false);
   const id = "handle-" + b.id;
   return (
-    <div className="handle">
+    <div
+      className="handle"
+      draggable
+      onDragStart={(e) =>
+        e.dataTransfer.setData("application/lusk-block", b.id)
+      }
+      onClickCapture={(e) => {
+        if (e.ctrlKey || e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (m.chosen.has(b.id)) m.chosen.delete(b.id);
+          else m.chosen.add(b.id);
+          m.render();
+        }
+      }}
+    >
       <Action
         icon="more"
         label={names[b.kind] + "块操作"}
@@ -298,6 +214,23 @@ function Handle({
                 ))}
           </select>
         </label>
+        <button
+          onClick={(e) => {
+            e.currentTarget.parentElement?.hidePopover();
+            if (m.chosen.has(b.id)) m.chosen.delete(b.id);
+            else m.chosen.add(b.id);
+            m.render();
+          }}
+        >
+          {m.chosen.has(b.id) ? "取消选择" : "多选此块"}
+        </button>
+        <button
+          onClick={() =>
+            navigator.clipboard.writeText("luskvel://block/" + b.id)
+          }
+        >
+          复制块链接
+        </button>
         <BlockActions m={m} b={b} />
         <strong>关联与复制</strong>
         <LinkTools m={m} b={b} />
@@ -353,32 +286,79 @@ function Editor({ model: m }: { model: Model }) {
       m.render = () => {};
     };
   }, [m]);
+  const [folded, fold] = useState(new Set<string>());
+  let hidden = false;
   const d = m.doc;
   const index = useMemo(() => directory(m.docs), [m.docs]);
   return (
     <Relations m={m}>
-      <Workspace m={m} index={index}>
-        {d.blocks.map((b, i) => (
-          <section
-            className={b.kind}
-            key={b.id + ":" + m.generation}
-            data-block={b.id}
-            id={"b-" + b.id}
-          >
-            <Handle m={m} b={b} i={i} index={index} />
-            {b.kind === "paragraph" || b.kind === "heading" ? (
-              <TextBlock
-                block={b}
-                change={(v) => m.edit(b, v)}
-                save={() => m.flush()}
-                add={() => m.add("paragraph", b.id)}
-              />
-            ) : (
-              <Source model={m} b={b} />
-            )}
-            <Links b={b} />
-          </section>
-        ))}
+      <Workspace
+        m={m}
+        index={index}
+        mirror={(split) =>
+          d.blocks.map((b) => (
+            <div
+              className={"second " + b.kind}
+              key={b.id + ":" + m.generation}
+              data-copy={b.id}
+            >
+              {b.kind === "paragraph" || b.kind === "heading" ? (
+                <Rich m={m} b={b} enabled={split} mirror />
+              ) : split ? (
+                <Source model={m} b={b} />
+              ) : null}
+            </div>
+          ))
+        }
+      >
+        {d.blocks.map((b, i) => {
+          if (b.kind === "heading") hidden = false;
+          const conceal = hidden;
+          if (folded.has(b.id)) hidden = true;
+          return (
+            <section
+              hidden={conceal}
+              className={b.kind}
+              data-chosen={m.chosen.has(b.id)}
+              onDragOver={(e) => {
+                if (e.dataTransfer.types.includes("application/lusk-block"))
+                  e.preventDefault();
+              }}
+              onDrop={(e) => {
+                const from = e.dataTransfer.getData("application/lusk-block");
+                if (from) {
+                  e.preventDefault();
+                  void m.reorder(from, b.id);
+                }
+              }}
+              key={b.id + ":" + m.generation}
+              data-block={b.id}
+              id={"b-" + b.id}
+            >
+              {b.kind === "heading" && (
+                <button
+                  className="fold-block"
+                  aria-expanded={!folded.has(b.id)}
+                  onClick={() => {
+                    const copy = new Set(folded);
+                    if (copy.has(b.id)) copy.delete(b.id);
+                    else copy.add(b.id);
+                    fold(copy);
+                  }}
+                >
+                  {folded.has(b.id) ? "展开章节" : "折叠章节"}
+                </button>
+              )}
+              <Handle m={m} b={b} i={i} index={index} />
+              {b.kind === "paragraph" || b.kind === "heading" ? (
+                <Rich m={m} b={b} />
+              ) : (
+                <Source model={m} b={b} />
+              )}
+              <Links b={b} />
+            </section>
+          );
+        })}
       </Workspace>
     </Relations>
   );

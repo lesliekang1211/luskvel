@@ -287,7 +287,7 @@ function Related({ edge: e, path }: { edge: Edge; path: string[] }) {
         </button>
         {path.length === 1 && (
           <>
-            {embed && b && !cycle && (
+            {embed && b && !cycle && !b.rich && (
               <>
                 <Action
                   icon="pen"
