@@ -5,7 +5,15 @@ const path = require("node:path"),
   fs = require("node:fs");
 const dir = path.resolve("docs/p2");
 fs.mkdirSync(dir, { recursive: true });
-process.argv.push("--manual-test");
+const reopen = process.argv.includes("--reopen"),
+  offline = process.argv.includes("--offline");
+const suite = process.env.LUSKVEL_TEST_SUITE;
+if (
+  (reopen || offline) &&
+  (!suite || !process.argv.some((a) => a.startsWith("--profile=")))
+)
+  throw Error("Missing temporary test profile");
+if (!reopen && !offline) process.argv.push("--manual-test");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 app.once("browser-window-created", (_, w) => {
   const wc = w.webContents,
@@ -39,6 +47,48 @@ app.once("browser-window-created", (_, w) => {
   wc.once("did-finish-load", async () => {
     try {
       await wait("document.querySelector('.ProseMirror')");
+      if (reopen || offline) {
+        const config = path.join(
+          app.getPath("userData"),
+          "backup-settings.json",
+        );
+        await wait("document.querySelector('.file-link')");
+        if (reopen) {
+          let cfg;
+          for (let n = 0; n < 150; n++) {
+            cfg = JSON.parse(fs.readFileSync(config));
+            if (cfg.last > 1) break;
+            await sleep(100);
+          }
+          assert(cfg.last > 1);
+          assert.equal(
+            fs.readdirSync(cfg.dir).filter((n) => n.endsWith(".point")).length,
+            2,
+          );
+          fs.renameSync(cfg.dir, cfg.dir + "-offline");
+          console.log(
+            "PASS restart catch-up, DPAPI and second automatic point",
+          );
+        } else {
+          assert(!fs.existsSync(config));
+          assert.equal(
+            await js("document.documentElement.dataset.theme"),
+            "light",
+          );
+          assert(
+            await js(
+              "(async()=>{const id=(await notes.tree()).active; return (await notes.journal({op:'list',id})).Versions.some(v=>v.Name==='干涉基线')})()",
+            ),
+          );
+          await shot("restored");
+          console.log(
+            "PASS offline isolated Electron profile, theme, history and attachment",
+          );
+        }
+        assert.deepEqual(errors, []);
+        w.close();
+        return;
+      }
       await click("#theme");
       await click("#appearance [aria-label=浅色]");
       const source = await js(`(async()=>{
@@ -134,6 +184,70 @@ app.once("browser-window-created", (_, w) => {
       );
       console.log("PASS P2.2 history, attachment round trip and block restore");
       // BACKUP
+      const root = app.getPath("userData"),
+        parent = suite || root;
+      const dest = path.join(parent, "已还原");
+      fs.mkdirSync(dest);
+      const pkg = path.join(parent, "移动包.luskvel");
+      dialog.showOpenDialog = async () => ({ filePaths: [parent] });
+      dialog.showSaveDialog = async () => ({ filePath: pkg });
+      await click("#theme");
+      await click("#appearance [aria-label=浅色]");
+      await click("#backup");
+      await wait("document.querySelector('.plan input')");
+      await shot("backup");
+      w.setSize(840, 660);
+      await shot("backup-narrow");
+      w.setSize(1180, 870);
+      const password = "test-only-backups";
+      await js(
+        "document.querySelector('.backups input[type=password]').focus()",
+      );
+      await wc.insertText(password);
+      await click(".backups .commit");
+      await wait("document.querySelector('.backups input[readonly]')");
+      const recovery = await js(
+        "document.querySelector('.backups input[readonly]').value",
+      );
+      const config = path.join(root, "backup-settings.json"),
+        raw = fs.readFileSync(config, "utf8");
+      assert(
+        recovery.length > 40 &&
+          !raw.includes(password) &&
+          !raw.includes(recovery),
+      );
+      await click(".backups .commit");
+      await click("[aria-label=关闭备份]");
+      const task = (args) =>
+        js("notes.backup(" + JSON.stringify({ ...args, theme: "light" }) + ")");
+      const cfg = JSON.parse(raw);
+      assert(cfg.token);
+      assert((await task({ op: "save" })).skipped);
+      const autoDest = path.join(parent, "恢复点");
+      fs.mkdirSync(autoDest);
+      dialog.showOpenDialog = async () => ({ filePaths: [cfg.dir] });
+      const auto = await task({ op: "list", password });
+      assert.equal(auto.points.length, 1);
+      dialog.showOpenDialog = async () => ({ filePaths: [autoDest] });
+      await task({ op: "restore", point: auto.points[0], password });
+      assert(fs.existsSync(path.join(autoDest, "workspace", "workspace.db")));
+      const exported = await task({ op: "export", password });
+      dialog.showOpenDialog = async (_, opts) => ({
+        filePaths: [opts.properties.includes("openFile") ? pkg : dest],
+      });
+      await task({ op: "import", recovery: exported.key });
+      assert(fs.existsSync(path.join(dest, "workspace", "requirements.txt")));
+      fs.renameSync(pkg, pkg + ".offline");
+      dialog.showOpenDialog = pick;
+      dialog.showSaveDialog = save;
+      if (suite) {
+        fs.writeFileSync(path.join(suite, "root.txt"), root);
+        await js('notes.create("","重启前新增")');
+        fs.writeFileSync(config, JSON.stringify({ ...cfg, last: 1 }));
+      }
+      console.log(
+        "PASS P2.3 encrypted backup, unchanged skip, export and recovery key import",
+      );
       assert.deepEqual(errors, []);
       w.close();
     } catch (e) {

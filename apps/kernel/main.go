@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"luskvel/internal/backup"
 	"luskvel/internal/execution"
 	"luskvel/internal/transport"
 	"luskvel/internal/workspace"
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 type object = map[string]any
@@ -80,6 +83,20 @@ func (k *kernel) execute(ctx context.Context, q request, session *execution.Sess
 	k.send(object{"id": q.ID, "result": value})
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--backup" {
+		var q backup.Request
+		if json.NewDecoder(os.Stdin).Decode(&q) != nil {
+			os.Exit(1)
+		}
+		r, e := backup.Run(q, time.Now())
+		if e != nil {
+			os.Exit(1)
+		}
+		if json.NewEncoder(os.Stdout).Encode(r) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	ctx := context.Background()
 	runCtx, cancel := context.WithCancel(ctx)
 	k := kernel{cancel: cancel, sessions: map[string]*execution.Session{}}
@@ -100,7 +117,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 1, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export"}}
+				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -123,6 +140,9 @@ func main() {
 		default:
 			m := workspace.Move{ID: p.ID, Rev: p.Rev, Target: p.Target, TargetRev: p.TargetRev, Position: p.Position, Block: p.Block}
 			switch q.Method {
+			case "backup.snapshot":
+				e = k.store.Snapshot(ctx, p.Path)
+				r["result"] = true
 			case "journal":
 				var result workspace.JournalResult
 				result, e = k.store.Journal(ctx, workspace.JournalRequest{ID: p.ID, Rev: p.Rev, Op: p.Op, Key: p.Key, Name: p.Name, Days: p.Days, Block: p.Block, Selected: p.Selected})

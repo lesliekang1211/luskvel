@@ -32,6 +32,7 @@ export function WindowControls() {
   );
 }
 const paths = {
+  archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
   minimize: "M4 12h16",
   maximize: "M5 5h14v14H5z",
   restore: "M5 8h11v11H5zM8 8V5h11v11h-3",
@@ -136,7 +137,8 @@ function applyTheme(mode: Theme) {
   document.documentElement.dataset.theme =
     mode === "system" ? (media.matches ? "dark" : "light") : mode;
 }
-const initial = localStorage.getItem("luskvel.appearance");
+const initial =
+  localStorage.getItem("luskvel.appearance") ?? window.notes?.initialTheme;
 const preferred: Theme =
   initial === "light" || initial === "dark" ? initial : "system";
 applyTheme(preferred);

@@ -79,7 +79,7 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	for _, sub := range []string{"assets", "staging"} {
+	for _, sub := range workspaceDirs {
 		if e = os.MkdirAll(filepath.Join(dir, sub), 0700); e != nil {
 			return nil, e
 		}
@@ -118,7 +118,13 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	if version > schemaVersion {
 		return nil, errors.New("newer workspace format")
 	}
-	if version > 0 && version < schemaVersion {
+	stamp := filepath.Join(dir, "desktop-release")
+	previous, err := os.ReadFile(stamp)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	changed := string(previous) != desktopRelease
+	if version > 0 && (version < schemaVersion || changed) {
 		if e = s.beforeUpgrade(ctx); e != nil {
 			return nil, e
 		}
@@ -128,6 +134,11 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	}
 	if e = s.initialize(ctx, prototype); e != nil {
 		return nil, e
+	}
+	if changed {
+		if e = RecordRelease(dir); e != nil {
+			return nil, e
+		}
 	}
 	ok = true
 	return s, nil

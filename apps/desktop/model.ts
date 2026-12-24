@@ -15,6 +15,10 @@ type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
     notes: import("./timeline").JournalAPI & {
+      initialTheme?: string;
+      backup: (
+        args: import("./backup").Request,
+      ) => Promise<import("./backup").Report>;
       onDrain(fn: () => Promise<boolean>, resume: () => void): () => void;
       tree(): Promise<{ active: string; docs: Entry[] }>;
       create(parent: string, title: string): Promise<string>;

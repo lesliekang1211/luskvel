@@ -16,6 +16,10 @@ async function invoke(method, params) {
   return value;
 }
 contextBridge.exposeInMainWorld("notes", {
+  initialTheme: process.argv
+    .find((arg) => arg.startsWith("--restored-theme="))
+    ?.split("=")[1],
+  backup: (args) => invoke("backup", args),
   tree: () => invoke("tree.list", {}),
   journal: (args) => invoke("journal", args),
   attach: (args) => invoke("asset.attach", args),

@@ -114,3 +114,55 @@
   max-width: 100%;
   overflow: hidden;
 }
+.backups {
+  padding: 20px;
+}
+.backups fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.backups p {
+  color: var(--muted);
+  margin: 12px 0;
+  line-height: 1.6;
+}
+.backups .path {
+  font: var(--ui)/1.6 var(--mono);
+  user-select: text;
+  background: var(--cell);
+  padding: 8px;
+}
+.backups .plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.backups .plan input {
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  border-radius: var(--radius);
+}
+.backups [role="status"]:not(:empty) {
+  margin-top: 14px;
+  color: var(--accent);
+}
+.backups select {
+  color: var(--fg);
+  background: var(--surface);
+}
+.backups input {
+  min-width: 0;
+}
+.backups button {
+  min-height: 30px;
+}
+.backups p[role="alert"] {
+  color: var(--danger);
+}

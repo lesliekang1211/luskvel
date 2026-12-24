@@ -9,11 +9,20 @@ const { connect } = require("./rpc.cjs");
 const hello = require("../../contracts/jsonrpc/hello.json");
 const manual = process.argv.includes("--manual-test");
 const smoke = process.argv.includes("--smoke");
+const profile = process.argv
+  .find((arg) => arg.startsWith("--profile="))
+  ?.slice(10);
+if (
+  profile &&
+  (!path.isAbsolute(profile) ||
+    !fs.existsSync(path.join(profile, "workspace", "workspace.db")))
+)
+  throw Error("无效的恢复目录");
 app.setPath(
   "userData",
   smoke || manual
     ? fs.mkdtempSync(path.join(app.getPath("temp"), "笔记 P1 "))
-    : path.join(app.getPath("appData"), "Luskvel-P0"),
+    : profile || path.join(app.getPath("appData"), "Luskvel-P0"),
 );
 if (manual)
   fs.writeFileSync(path.join(app.getPath("userData"), "exit-on-close"), "1");
@@ -117,6 +126,8 @@ else
     .whenReady()
     .then(async () => {
       await start();
+      const backups = require("./backup.cjs");
+      const appearance = backups.initial(app.getPath("userData"));
       w = new BrowserWindow({
         width: 1180,
         height: 870,
@@ -126,6 +137,7 @@ else
         autoHideMenuBar: true,
         webPreferences: {
           preload: path.join(__dirname, "preload.cjs"),
+          additionalArguments: ["--restored-theme=" + appearance],
           sandbox: true,
           backgroundThrottling: false,
           nodeIntegration: false,
@@ -170,6 +182,7 @@ else
         z.object({ workspace: id, active: id, docs: z.array(entry) }),
       );
       handle("doc.create", entry.pick({ parent: true, title: true }), id);
+      backups.install(w, trusted, (method, args) => call(method, args));
       handle("doc.open", z.object({ id }), note);
       handle("doc.read", z.object({ id }), note);
       handle(
