@@ -50,6 +50,7 @@ func (k *kernel) execute(ctx context.Context, q request, s *execution.Session, r
 	r.State = result.State
 	r.Environment = "Python " + result.Version
 	if err := k.store.FinishRun(context.Background(), r, workspace.Payload{Code: q.Params.Code, Outputs: result.Outputs}); err != nil {
+		_ = k.store.FailRun(context.Background(), r.ID)
 		response["error"] = classify(err)
 		return
 	}

@@ -47,7 +47,42 @@ app.once("browser-window-created", (_, w) => {
         js("notes." + name + "(..." + JSON.stringify(args) + ")");
       const session = () => invoke("session", id);
       assert.equal((await session()).active, false);
-      if (init) {
+      const scenarios = () =>
+        require("./p5-scenarios.cjs")({
+          invoke,
+          wait,
+          click,
+          js,
+          shot,
+          sleep,
+          respond: (n) => (response = n),
+          dialogs,
+        });
+      if (process.env.LUSKVEL_P5_PHASE === "restored") {
+        const b = (await invoke("read", id)).blocks[1];
+        const h = await invoke("runs", id, b.id);
+        const star = h.Items.find((x) => x.Starred);
+        const data = await invoke("result", id, b.id, star.ID);
+        assert.equal(
+          data.Outputs.find((x) => x.Kind === "plot").Text,
+          fs.readFileSync(path.join(suite, "chart"), "utf8"),
+        );
+        assert(!(await session()).active);
+        await click(".primary .output button[aria-expanded]");
+        await wait(
+          "document.querySelector('.primary .py-history>div:nth-of-type(2) button')",
+        );
+        await click(".primary .py-history>div:nth-of-type(2) button");
+        await wait(
+          "document.querySelector('.primary .plot img')?.naturalWidth",
+        );
+        assert(!(await session()).active);
+        console.log(
+          "PASS full encrypted restore, identical favorite Matplotlib PNG without Python",
+        );
+      } else if (process.env.LUSKVEL_P5_PHASE === "scenarios") {
+        await scenarios();
+      } else if (init) {
         fs.writeFileSync(path.join(suite, "root"), app.getPath("userData"));
         await click("#theme");
         await click("#appearance [aria-label=浅色]");
@@ -66,19 +101,34 @@ app.once("browser-window-created", (_, w) => {
         await shot("environment");
         await js("document.querySelector('#environment').hidePopover()");
         assert.equal((await session()).active, false);
-        const run = (code) => invoke("run", id, code);
-        const other = await invoke("create", "", "计算乙");
+        const a = await invoke("create", "", "独立甲"),
+          other = await invoke("create", "", "独立乙");
+        async function run(code, host = a) {
+          let doc = await invoke("read", host);
+          let block = doc.blocks.find((b) => b.kind === "python");
+          if (!block) {
+            block = { id: "", kind: "python" };
+            doc.blocks.push(block);
+          }
+          block.text = code;
+          doc = await invoke("save", doc);
+          const slot = doc.blocks.at(-1).id;
+          const record = await invoke("run", host, code, slot, slot);
+          return (await invoke("result", host, slot, record)).Outputs.map(
+            (x) => x.Text,
+          ).join("");
+        }
         await run("x=[1,2,3]");
         assert.equal(await run("print(sum(x))"), "6\n");
-        assert.match(await invoke("run", other, "print(x)"), /NameError/);
+        assert.match(await run("print(x)", other), /NameError/);
         await invoke("restart", other);
         const task = run("while True: pass");
-        await sleep(600);
-        assert((await session()).running);
-        await invoke("interrupt", id);
+        await sleep(700);
+        assert((await invoke("session", a)).running);
+        await invoke("interrupt", a);
         assert.match(await task, /KeyboardInterrupt/);
         assert.equal(await run("print(sum(x))"), "6\n");
-        await invoke("restart", id);
+        await invoke("restart", a);
         assert.match(await run("print(x)"), /NameError/);
         console.log(
           "PASS lazy session, interpreter, A/B isolation, interrupt and restart",
@@ -164,7 +214,7 @@ for _ in tqdm(range(4)): pass
         const missing = path.join(suite, "missing", "python.exe");
         dialog.showOpenDialog = async () => ({ filePaths: [missing] });
         await invoke("environment", id, "pick");
-        await assert.rejects(invoke("run", id, "print(123)"), /-32003/);
+        await assert.rejects(invoke("run", id, "print(123)", id, id), /-32003/);
         await invoke("environment", id, "inherit");
         assert(!(await invoke("environment", id)).custom);
         assert.equal((await session()).active, false);
@@ -177,7 +227,60 @@ for _ in tqdm(range(4)): pass
         assert(result.Outputs.find((o) => o.Kind === "plot").Text.length > 100);
         assert(!(await session()).active);
         console.log("PASS restored chart and code without executing Python");
-        // REOPEN
+        fs.writeFileSync(
+          path.join(suite, "chart"),
+          result.Outputs.find((x) => x.Kind === "plot").Text,
+        );
+        const pkg = path.join(suite, "full.luskvel"),
+          dest = path.join(suite, "restore");
+        fs.mkdirSync(dest);
+        dialog.showSaveDialog = async () => ({ filePath: pkg });
+        const pack = await invoke("backup", {
+          op: "export",
+          theme: "dark",
+          password: "Synthetic-P5-package-123",
+        });
+        dialog.showOpenDialog = async (_, opts) => ({
+          filePaths: [opts.properties.includes("openFile") ? pkg : dest],
+        });
+        await invoke("backup", {
+          op: "import",
+          recovery: pack.key,
+          theme: "dark",
+        });
+        fs.renameSync(pkg, pkg + ".offline");
+        fs.writeFileSync(path.join(dest, "exit-on-close"), "1");
+        const empty = path.join(suite, "无依赖 venv");
+        require("node:child_process").execFileSync(
+          (await invoke("environment", id)).path,
+          ["-I", "-m", "venv", "--without-pip", empty],
+          { windowsHide: true },
+        );
+        dialog.showOpenDialog = async () => ({
+          filePaths: [path.join(empty, "Scripts", "python.exe")],
+        });
+        await invoke("environment", id, "pick");
+        assert((await invoke("environment", id, "check")).missing);
+        response = 0;
+        assert.equal(
+          (await invoke("environment", id, "install")).message,
+          "已取消安装",
+        );
+        assert((await invoke("environment", id, "check")).missing);
+        response = 1;
+        await invoke("environment", id, "inherit");
+        console.log(
+          "PASS dependency detection and install cancellation without network or environment changes",
+        );
+        const out = path.join(suite, "output.txt");
+        dialog.showSaveDialog = async () => ({ filePath: out });
+        await invoke("exportResult", id, b.id, history.Items[0].ID);
+        assert(fs.readFileSync(out, "utf8").includes("ValueError"));
+        assert.equal((await invoke("runs", id, b.id, "clear")).Items.length, 2);
+        console.log("PASS text export and non-destructive clear");
+        w.setSize(1180, 870);
+        await sleep(300);
+        await scenarios();
       }
       assert.deepEqual(errors, []);
       w.close();

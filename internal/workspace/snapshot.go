@@ -16,6 +16,8 @@ var workspaceDirs = []string{"assets", "staging"}
 const registeredTables = "archives assets attachments bin blocks checkpoints documents edges fragments goose_db_version notebooks parts preferences workspace"
 
 func (s *Store) Snapshot(ctx context.Context, dir string) error {
+	s.runAssets.Lock()
+	defer s.runAssets.Unlock()
 	// Called on the serialized writer. Immutable blobs stay pinned through GC.
 	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {
 		return err

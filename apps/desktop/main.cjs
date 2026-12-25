@@ -43,10 +43,11 @@ const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
 const change = z.object({ seq: rev, ids: z.array(id) });
 let child, call, w, environments;
-let runs = 0;
+let jobs;
 async function shutdown(mode) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const done = once(child, "exit");
+  await jobs.shutdown(mode);
   await call("system.shutdown", { target: mode });
   const [code] = await done;
   if (code !== 0) throw Error("kernel exit");
@@ -147,26 +148,11 @@ function handle(method, input, output) {
         if (picked.canceled) return { value: false };
         params.path = importing ? picked.filePaths[0] : picked.filePath;
       }
-      if (method === "run.start") {
-        params.path = environments.selected(params.id);
-        const result = await dialog.showMessageBox(w, {
-          message:
-            "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。\n" +
-            params.path,
-          detail: params.code,
-          buttons: ["取消", "运行"],
-          cancelId: 0,
-          defaultId: 0,
-        });
-        if (!result.response) return { value: "已取消" };
-        environments.begin(params.id, params.path);
-      }
-      if (method === "run.start") runs++;
-      try {
-        return { value: output.parse(await call(method, params)) };
-      } finally {
-        if (method === "run.start") runs--;
-      }
+      if (method === "run.start")
+        return { value: await jobs.launch({ ...params, op: "single" }) };
+      if (method === "run.control") return { value: await jobs.action(params) };
+      if (method === "doc.open") jobs.reopen(params.id);
+      return { value: output.parse(await call(method, params)) };
     } catch (err) {
       return {
         error: err.code ?? (err instanceof z.ZodError ? -32602 : -32004),
@@ -449,6 +435,29 @@ else
       );
       for (const method of ["run.interrupt", "session.restart"])
         handle(method, z.object({ id }), z.boolean());
+      jobs = require("./jobs.cjs")(
+        w,
+        (method, p) => call(method, p),
+        environments,
+      );
+      handle(
+        "run.control",
+        z.object({
+          id,
+          op: z.enum([
+            "enabled",
+            "paste",
+            "include",
+            "all",
+            "through",
+            "close",
+            "release",
+            "stop",
+          ]),
+          slot: id.optional(),
+        }),
+        z.unknown(),
+      );
       const placement = z.object({ id, slot: id });
       handle(
         "run.history",
@@ -463,13 +472,13 @@ else
         handle(name, placement.extend({ key: id }), z.unknown());
       handle(
         "run.start",
-        z.object({ id, code: text, block: id.optional(), slot: id.optional() }),
+        z.object({ id, code: text, block: id, slot: id }),
         text,
       );
       const lifecycle = require("./lifecycle.cjs")(w, {
         trusted,
         shutdown,
-        running: () => runs > 0,
+        running: jobs.busy,
         smoke,
       });
       await w.loadFile(file);

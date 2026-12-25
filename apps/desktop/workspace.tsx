@@ -507,12 +507,19 @@ export function Workspace({
 
   async function closeTab(id: string) {
     if (tabs.length < 2 || pin.includes(id)) return;
+    const decision = await window.notes
+      .control(id, "close")
+      .catch(() => "cancel");
+    if (typeof decision !== "string" || decision === "cancel") return;
     if (id === d.id) {
       const at = tabs.indexOf(id);
       const next = tabs[at + 1] ?? tabs[at - 1];
       await m.open(next);
       if (m.doc.id !== next) return;
     }
+    await window.notes
+      .control(id, decision)
+      .catch(() => m.report("会话释放失败"));
     remember((v) => [id, ...v.filter((k) => k !== id)].slice(0, 20));
     setTabs((t) => t.filter((item) => item !== id));
   }

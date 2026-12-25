@@ -1,3 +1,4 @@
+import { Python } from "./python";
 import { Preview } from "./formula";
 import {
   createContext,
@@ -349,6 +350,8 @@ function Related({ edge: e, path }: { edge: Edge; path: string[] }) {
                 保存到来源
               </button>
             </div>
+          ) : embed && path.length === 1 && b.kind === "python" ? (
+            <Python model={m} b={b} placement={e.slot} />
           ) : b.kind === "formula" ? (
             <Preview raw={b.text} />
           ) : (

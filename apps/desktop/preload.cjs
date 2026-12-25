@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld("notes", {
   moveBlock: (m) => invoke("block.move", m),
   run: (id, code, block, slot) =>
     invoke("run.start", { id, code, block, slot }),
+  control: (id, op, slot) => invoke("run.control", { id, op, slot }),
   runs: (id, slot, op = "list", key, position) =>
     invoke("run.history", { id, slot, op, key, position }),
   result: (id, slot, key) => invoke("run.read", { id, slot, key }),

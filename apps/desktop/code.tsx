@@ -96,6 +96,12 @@ export function Code({
           ...defaultKeymap,
         ]),
         EditorView.domEventHandlers({
+          paste() {
+            if (b.id)
+              void window.notes
+                .control(m.doc.id, "paste", b.id)
+                .catch(() => m.report("粘贴来源标记未保存"));
+          },
           compositionstart() {
             m.composition(true);
           },

@@ -34,6 +34,8 @@ func (s *Store) BeginRun(ctx context.Context, r Run) error {
 	return e
 }
 func (s *Store) FinishRun(ctx context.Context, r Run, p Payload) error {
+	s.runAssets.Lock()
+	defer s.runAssets.Unlock()
 	data, e := json.Marshal(p)
 	if e != nil {
 		return e
@@ -92,6 +94,8 @@ func (s *Store) trimRuns(ctx context.Context, tx *sql.Tx, doc, slot string) erro
 func (s *Store) RunHistory(ctx context.Context, doc, slot, op, key string, keep int) (RunList, error) {
 	list := RunList{Items: []Run{}, Keep: 5}
 	if op != "list" {
+		s.runAssets.Lock()
+		defer s.runAssets.Unlock()
 		tx, e := s.db.BeginTx(ctx, nil)
 		if e != nil {
 			return list, e
@@ -103,6 +107,9 @@ func (s *Store) RunHistory(ctx context.Context, doc, slot, op, key string, keep 
 		case "clear":
 			_, e = tx.ExecContext(ctx, "UPDATE run_heads SET display='' WHERE doc=? AND placement=?", doc, slot)
 		case "delete":
+			if _, e = tx.ExecContext(ctx, "UPDATE run_heads SET display='' WHERE doc=? AND placement=? AND display=?", doc, slot, key); e != nil {
+				return list, e
+			}
 			_, e = tx.ExecContext(ctx, "DELETE FROM runs WHERE doc=? AND placement=? AND id=? AND state!='running'", doc, slot, key)
 		case "keep":
 			if keep < 1 || keep > 100 {
@@ -164,4 +171,8 @@ func (s *Store) CheckCode(ctx context.Context, doc, slot, source, code string) e
 		return ErrConflict
 	}
 	return nil
+}
+func (s *Store) FailRun(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE runs SET state='lost' WHERE id=? AND state='running'", id)
+	return err
 }

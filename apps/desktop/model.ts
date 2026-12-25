@@ -62,6 +62,11 @@ declare global {
           block: string,
           slot: string,
         ): Promise<string>;
+        control(
+          id: string,
+          op: string,
+          slot?: string,
+        ): Promise<string | boolean>;
         runs: (
           id: string,
           slot: string,

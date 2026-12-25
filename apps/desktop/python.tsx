@@ -107,6 +107,24 @@ export function Python({
     [message, note] = useState(""),
     [live, progress] = useState(""),
     [busy, wait] = useState(false);
+  const [include, enable] = useState(false);
+  useEffect(() => {
+    if (placement)
+      api
+        .control(doc, "enabled", slot)
+        .then((x) => enable(!!x))
+        .catch(() => note("无法读取批量设置"));
+  }, [slot, doc]);
+  async function batch(op: string) {
+    if (!(await m.flush()) || m.doc.id !== doc) return;
+    try {
+      const result = await api.control(doc, op, slot);
+      if (typeof result === "boolean") enable(result);
+      else m.report(result);
+    } catch {
+      m.report("计算未完成，请检查代码版本、会话和环境");
+    }
+  }
   const order = useRef(0),
     active = useRef("");
   const selected = list.Items.find((x) => x.ID === key);
@@ -145,7 +163,15 @@ export function Python({
     const reset = () => void refresh();
     window.addEventListener("session-change", reset);
     const off = api.onRun((e) => {
-      if (e.id !== doc || e.slot !== slot) return;
+      if (e.id !== doc) return;
+      if (e.slot !== slot) {
+        if (e.done)
+          void api
+            .session(doc)
+            .then((x) => session(x.token))
+            .catch(() => session(""));
+        return;
+      }
       if (e.done) {
         if (active.current && active.current !== e.run) return;
         active.current = "";
@@ -153,6 +179,7 @@ export function Python({
         wait(false);
         void refresh();
       } else {
+        note("");
         active.current = e.run;
         wait(true);
         progress(e.text ?? "");
@@ -212,6 +239,33 @@ export function Python({
           </span>
         )}
         <span className="end" />
+        {placement ? (
+          <button
+            className="include"
+            disabled={busy}
+            aria-pressed={include}
+            onClick={() => void batch("include")}
+          >
+            {include ? "已加入批量" : "加入批量"}
+          </button>
+        ) : (
+          <>
+            <button
+              className="through"
+              disabled={busy}
+              onClick={() => void batch("through")}
+            >
+              运行至此
+            </button>
+            <button
+              className="all"
+              disabled={busy}
+              onClick={() => void batch("all")}
+            >
+              运行全部
+            </button>
+          </>
+        )}
         {busy ? (
           <button className="interrupt" onClick={() => void api.interrupt(doc)}>
             中断
