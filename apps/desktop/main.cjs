@@ -42,7 +42,7 @@ const block = z.object({
 const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
 const change = z.object({ seq: rev, ids: z.array(id) });
-let child, call, w;
+let child, call, w, environments;
 let runs = 0;
 async function shutdown(mode) {
   if (child.exitCode !== null || child.signalCode !== null) return;
@@ -84,6 +84,8 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "env.settings")
+        return { value: await environments.settings(params) };
       if (method === "media.read" || method === "media.paste") {
         const stage = await fs.promises.mkdtemp(
           path.join(app.getPath("userData"), "media-"),
@@ -125,14 +127,18 @@ function handle(method, input, output) {
         params.path = importing ? picked.filePaths[0] : picked.filePath;
       }
       if (method === "run.start") {
+        params.path = environments.selected(params.id);
         const result = await dialog.showMessageBox(w, {
-          message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
+          message:
+            "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。\n" +
+            params.path,
           detail: params.code,
           buttons: ["取消", "运行"],
           cancelId: 0,
           defaultId: 0,
         });
         if (!result.response) return { value: "已取消" };
+        environments.begin(params.id, params.path);
       }
       if (method === "run.start") runs++;
       try {
@@ -398,6 +404,26 @@ else
           .extend({ target: id, targetRev: rev, block: id }),
         z.literal(true),
       );
+      environments = require("./environments.cjs")(w, (method, p) =>
+        call(method, p),
+      );
+      handle(
+        "env.settings",
+        z.object({
+          id,
+          op: z.enum(["list", "pick", "select", "inherit", "check", "install"]),
+          index: rev.optional(),
+          global: z.boolean().optional(),
+        }),
+        z.unknown(),
+      );
+      handle(
+        "session.status",
+        z.object({ id }),
+        z.object({ active: z.boolean(), running: z.boolean() }),
+      );
+      for (const method of ["run.interrupt", "session.restart"])
+        handle(method, z.object({ id }), z.boolean());
       handle("run.start", z.object({ id, code: text }), text);
       const lifecycle = require("./lifecycle.cjs")(w, {
         trusted,

@@ -30,11 +30,12 @@ def main() -> None:
         try:
             mid = client.execute(code, allow_stdin=False)
             output = ""
-            deadline = time.monotonic() + 12
-            while time.monotonic() < deadline:
+            while True:
                 try:
                     msg = client.get_iopub_msg(timeout=0.3)
                 except Empty:
+                    if not km.is_alive():
+                        raise RuntimeError("kernel lost")
                     continue
                 if msg["parent_header"].get("msg_id") != mid:
                     continue
@@ -53,8 +54,6 @@ def main() -> None:
                 elif kind == "error":
                     output += data["ename"] + ": " + data["evalue"]
                 output = output[:50000]
-            km.interrupt_kernel()
-            reply(uid, "执行超时，请重启会话")
         except Exception:
 
             reply(uid, "会话异常，请重启会话")
@@ -62,6 +61,13 @@ def main() -> None:
     try:
         client.start_channels()
         client.wait_for_ready(timeout=10)
+        probe = client.execute("pass", silent=True, store_history=False, allow_stdin=False,
+                               user_expressions={"same": "__import__('sys').executable == " + repr(sys.executable)})
+        answer = client.get_shell_msg(timeout=10)
+        while answer["parent_header"].get("msg_id") != probe:
+            answer = client.get_shell_msg(timeout=10)
+        if answer["content"]["user_expressions"]["same"]["data"]["text/plain"] != "True":
+            raise RuntimeError("unexpected kernel interpreter")
         while header := sys.stdin.buffer.read(4):
             size, = struct.unpack(">I", header)
             if not 0 < size <= 8 << 20:

@@ -1,0 +1,48 @@
+#environment {
+  width: min(390px, 90vw);
+  padding: var(--space-3);
+  font: var(--ui)/1.6 var(--sans);
+}
+#environment fieldset {
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#environment :is(label, select, code) {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#environment select {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 6px;
+}
+#environment [role="alert"],
+.py-error {
+  color: var(--danger);
+}
+#environment code,
+#environment [aria-live] {
+  color: var(--muted);
+  font-size: var(--small);
+}
+#environment button {
+  background: var(--cell);
+  border: 1px solid var(--line);
+}
+#environment button:hover {
+  background: var(--selected);
+}
+.python .source-title {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.python button:disabled,
+#environment button:disabled {
+  opacity: 0.55;
+}

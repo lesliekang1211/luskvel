@@ -9,7 +9,7 @@ import (
 const schemaVersion = 3
 
 // Bump with each desktop release even if no migrations are needed.
-const desktopRelease = "P4"
+const desktopRelease = "P5"
 
 // RecordRelease marks a newly initialized or verified restored workspace.
 func RecordRelease(dir string) error {

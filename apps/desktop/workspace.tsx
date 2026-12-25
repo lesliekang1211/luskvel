@@ -1,3 +1,4 @@
+import { Environment } from "./environment";
 import {
   createContext,
   useState,
@@ -871,6 +872,7 @@ export function Workspace({
               label="整理文档"
               popoverTarget="doc-menu"
             />
+            <Environment key={d.id} m={m} />
             <div
               popover="auto"
               id="doc-menu"

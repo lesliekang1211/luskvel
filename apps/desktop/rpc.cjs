@@ -62,10 +62,12 @@ function connect(child, notify = () => {}) {
         return reject(Error("kernel unavailable"));
       const id = String(++seq);
       const body = frame({ jsonrpc: "2.0", method, id, params });
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(Error("timeout"));
-      }, 30000);
+      const timer = ["run.start", "system.shutdown"].includes(method)
+        ? undefined
+        : setTimeout(() => {
+            pending.delete(id);
+            reject(Error("timeout"));
+          }, 30000);
       pending.set(id, {
         resolve: (v) => {
           clearTimeout(timer);

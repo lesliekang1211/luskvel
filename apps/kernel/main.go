@@ -76,7 +76,8 @@ func classify(e error) object {
 func (k *kernel) execute(ctx context.Context, q request, session *execution.Session) {
 	id := q.Params.ID
 	defer k.wg.Done()
-	value, e := session.Run(ctx, q.Params.Code)
+	ch, _ := k.busy.Load(id)
+	value, e := session.Run(ctx, ch.(chan struct{}), q.Params.Code)
 	k.busy.Delete(id)
 	if e != nil {
 		k.send(object{"id": q.ID, "error": failure(-32003, "python unavailable")})
@@ -224,16 +225,43 @@ func main() {
 				e = k.store.MoveBlock(ctx, m)
 				r["result"] = true
 				changed = []string{p.ID, p.Target}
+			case "run.interrupt":
+				interrupt, found := k.busy.Load(p.ID)
+				if found {
+					select {
+					case interrupt.(chan struct{}) <- struct{}{}:
+					default:
+					}
+				}
+				r["result"] = found
+			case "session.status":
+				_, busy := k.busy.Load(p.ID)
+				r["result"] = object{"active": k.sessions[p.ID] != nil, "running": busy}
+			case "session.restart":
+				if _, busy := k.busy.Load(p.ID); busy {
+					r["error"] = failure(-32006, "session busy")
+					break
+				}
+				if s := k.sessions[p.ID]; s != nil {
+					delete(k.sessions, p.ID)
+					k.wg.Add(1)
+					go func() { defer k.wg.Done(); s.Close() }()
+				}
+				r["result"] = true
 			case "run.start":
 				if _, e = k.store.Read(ctx, p.ID); e != nil {
 					break
 				}
-				if _, loaded := k.busy.LoadOrStore(p.ID, true); loaded {
+				if _, loaded := k.busy.LoadOrStore(p.ID, make(chan struct{}, 1)); loaded {
 					r["error"] = failure(-32006, "session busy")
 					break
 				}
 				if k.sessions[p.ID] == nil {
-					k.sessions[p.ID] = &execution.Session{}
+					k.sessions[p.ID] = &execution.Session{Python: p.Path}
+				} else if k.sessions[p.ID].Python != p.Path {
+					k.busy.Delete(p.ID)
+					r["error"] = failure(-32006, "restart required")
+					break
 				}
 				k.wg.Add(1)
 				go k.execute(runCtx, q, k.sessions[p.ID])

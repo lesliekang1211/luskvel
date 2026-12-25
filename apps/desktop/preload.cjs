@@ -41,6 +41,11 @@ contextBridge.exposeInMainWorld("notes", {
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),
   run: (id, code) => invoke("run.start", { id, code }),
+  environment: (id, op = "list", index, global) =>
+    invoke("env.settings", { id, op, index, global }),
+  session: (id) => invoke("session.status", { id }),
+  interrupt: (id) => invoke("run.interrupt", { id }),
+  restart: (id) => invoke("session.restart", { id }),
   onDrain: (fn, resume) => {
     const drain = async (_, token) => {
       let ok = false;

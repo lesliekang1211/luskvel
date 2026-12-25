@@ -35,7 +35,7 @@ function Python({ model: m, b }: { model: Model; b: Block }) {
       else show({ text, code });
       if (m.doc.id === id) await m.flush();
     } catch {
-      notify("运行失败，请检查 Python 环境或会话");
+      notify("运行失败，请检查顶部 Python 环境或会话");
     } finally {
       busy(false);
     }
@@ -45,6 +45,11 @@ function Python({ model: m, b }: { model: Model; b: Block }) {
       <div className="source-title">
         <Icon name="code" />
         Python
+        {running && (
+          <button onClick={() => void window.notes.interrupt(m.doc.id)}>
+            中断
+          </button>
+        )}
         {
           <Action
             icon="play"

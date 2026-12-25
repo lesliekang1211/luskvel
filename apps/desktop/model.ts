@@ -57,6 +57,22 @@ declare global {
           m: Move & { block: string; targetRev: number },
         ): Promise<boolean>;
         run(id: string, code: string): Promise<string>;
+        environment(
+          id: string,
+          op?: string,
+          index?: number,
+          global?: boolean,
+        ): Promise<{
+          path: string;
+          custom: boolean;
+          options: string[];
+          available: boolean;
+          missing?: boolean;
+          message?: string;
+        }>;
+        session(id: string): Promise<{ active: boolean; running: boolean }>;
+        interrupt(id: string): Promise<boolean>;
+        restart(id: string): Promise<boolean>;
         subscribe(
           fn: (event: { ids: string[]; seq: number }) => void,
         ): () => void;
