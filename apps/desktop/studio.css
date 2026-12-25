@@ -256,7 +256,7 @@ main {
 .formatbar [aria-pressed] {
   margin-left: auto;
 }
-@container (max-width:640px) {
+@container (max-width:700px) {
   .formatbar
     :is([aria-label="Python"], [aria-label="公式"], [aria-label="高亮"]) {
     display: none;

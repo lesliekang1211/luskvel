@@ -160,7 +160,28 @@ export class Model {
     if (active) this.clearTimers();
     else this.schedule();
   }
+  finishFormula?: () => boolean;
+  async convertFormula(
+    b: Block,
+    replacement: Omit<Block, "id">,
+    extra: Omit<Block, "id">[] = [],
+  ) {
+    await this.structure(async () => {
+      const i = this.doc.blocks.indexOf(b);
+      if (i < 0) return;
+      this.doc.blocks.splice(
+        i,
+        1,
+        { ...replacement, id: b.id },
+        ...extra.map((t) => ({ ...t, id: "" })),
+      );
+      this.generation++;
+      this.dirty();
+      await this.flush();
+    });
+  }
   async drain() {
+    if (this.finishFormula?.() === false) return false;
     if (this.composing || this.locked) {
       this.report(this.composing ? "请先完成输入法选词" : "请等待当前操作完成");
       return false;
@@ -244,7 +265,13 @@ export class Model {
     return true;
   }
   async structure(action: () => Promise<void>) {
-    if (this.locked || this.draining || this.composing) return;
+    if (
+      this.locked ||
+      this.draining ||
+      this.composing ||
+      this.finishFormula?.() === false
+    )
+      return;
     this.locked = true;
     this.render();
     try {
@@ -312,7 +339,7 @@ export class Model {
       await this.flush();
     });
   }
-  add(kind: Kind, after?: string) {
+  add(kind: Kind, after?: string, text = "") {
     const origin = document.activeElement;
     const fromMirror = !!origin?.closest(".mirror");
     return this.structure(async () => {
@@ -320,7 +347,7 @@ export class Model {
       const i = after
         ? blocks.findIndex((b) => b.id === after) + 1
         : blocks.length;
-      const b = { kind, id: "", text: "" };
+      const b = { kind, id: "", text };
       blocks.splice(i, 0, b);
       this.dirty();
       if (await this.flush())
@@ -334,6 +361,16 @@ export class Model {
               ))
           )
             return;
+          if (kind === "formula") {
+            const target =
+              fromMirror && document.querySelector(".layout.dual")
+                ? document.querySelector('[data-copy="' + b.id + '"]')
+                : document.getElementById("b-" + b.id);
+            target
+              ?.querySelector<HTMLElement>('[aria-label="编辑公式"]')
+              ?.click();
+            return;
+          }
           document
             .querySelector<HTMLElement>(
               (fromMirror && document.querySelector(".layout.dual")

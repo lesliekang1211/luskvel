@@ -8,24 +8,31 @@
     "test": "go test ./... && node --test tests/*.test.cjs",
     "smoke": "node scripts/desktop.cjs --smoke",
     "smoke:p2": "node tests/p2-run.cjs",
+    "smoke:p4": "node tests/p4-run.cjs",
     "smoke:p3": "node tests/p3-run.cjs",
     "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
+    "@tiptap/core": "3",
+    "@tiptap/pm": "3",
+    "@tiptap/starter-kit": "3",
+    "dompurify": "^3.5.2",
+    "mathlive": "^0.111.4",
     "react": "19",
     "react-dom": "19",
-    "@tiptap/core": "3",
-    "@tiptap/starter-kit": "3",
-    "@tiptap/pm": "3",
-    "katex": "0.16",
     "zod": "4"
   },
   "devDependencies": {
-    "electron": "45.8.2",
-    "vite": "8",
-    "typescript": "6",
     "@types/react": "19",
     "@types/react-dom": "19",
-    "prettier": "3"
+    "electron": "45.8.2",
+    "prettier": "3",
+    "typescript": "6",
+    "vite": "8"
   }
 }

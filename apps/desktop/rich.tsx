@@ -37,6 +37,9 @@ import {
   goToNextCell,
 } from "@tiptap/pm/tables";
 import type { Block, Model } from "./model";
+import { FormulaEditor, inlineDOM } from "./formula";
+import { closeHistory } from "@tiptap/pm/history";
+import { NodeSelection } from "@tiptap/pm/state";
 const base = getSchema([StarterKit]);
 const extra = tableNodes({
   tableGroup: "block",
@@ -53,6 +56,15 @@ const schema = new Schema({
     })
     .append(extra)
     .append({
+      inlineMath: {
+        group: "inline",
+        inline: true,
+        atom: true,
+        selectable: true,
+        attrs: { rawLatex: { validate: "string" } },
+        toDOM: (node) => inlineDOM(node.attrs.rawLatex),
+        leafText: (node) => "$" + node.attrs.rawLatex + "$",
+      },
       columns: {
         group: "block",
         content: "column column",
@@ -88,7 +100,9 @@ const schema = new Schema({
 });
 const n = schema.nodes;
 export const textOf = (d: PMNode) =>
-  d.textBetween(0, d.content.size, "\n", "\n");
+  d.textBetween(0, d.content.size, "\n", (node) =>
+    node.type === n.inlineMath ? "$" + node.attrs.rawLatex + "$" : "\n",
+  );
 function fromBlock(b: Block) {
   if (b.rich) {
     const d = schema.nodeFromJSON(JSON.parse(b.rich));
@@ -167,6 +181,10 @@ function run(label: string, m: Model) {
   const v = active();
   if (!v) return;
   const block = views.get(v)!;
+  if (label === "行内公式") {
+    v.dom.dispatchEvent(new Event("inline-math"));
+    return;
+  }
   const targets = m.chosen.size
     ? [...views]
         .filter(
@@ -225,6 +243,90 @@ export function Rich({
   enabled?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [draft, open] = useState<{
+    view: EditorView;
+    from: number;
+    to: number;
+    raw: string;
+    doc: PMNode;
+    exists: boolean;
+  }>();
+  function start(
+    view: EditorView,
+    from = view.state.selection.from,
+    to = view.state.selection.to,
+  ) {
+    const doc = view.state.doc,
+      node = doc.nodeAt(from);
+    if (
+      !doc.resolve(from).sameParent(doc.resolve(to)) ||
+      doc.resolve(from).parent.type.spec.code
+    )
+      return;
+    const exists =
+      node?.type === n.inlineMath && (to === from + 1 || to === from);
+    if (!exists && doc.slice(from, to).content.content.some((c) => !c.isText))
+      return;
+    open({
+      view,
+      from,
+      to: exists ? from + 1 : to,
+      raw: exists ? node!.attrs.rawLatex : doc.textBetween(from, to),
+      doc,
+      exists,
+    });
+  }
+  function finish(value: string | null, focus: boolean) {
+    if (!draft) return;
+    const { view, from, to, raw, doc, exists } = draft;
+    open(undefined);
+    if (view.isDestroyed) return;
+    if (
+      value !== null &&
+      (!exists || raw !== value) &&
+      view.state.doc === doc &&
+      (value || exists)
+    ) {
+      const tr = closeHistory(view.state.tr);
+      if (value)
+        tr.replaceWith(from, to, n.inlineMath.create({ rawLatex: value }));
+      else tr.delete(from, to);
+      tr.setSelection(TextSelection.create(tr.doc, from + (value ? 1 : 0)));
+      view.dispatch(tr);
+      view.dispatch(closeHistory(view.state.tr));
+      void m.flush();
+    }
+    if (focus)
+      requestAnimationFrame(() => {
+        if (!view.isDestroyed) view.focus();
+      });
+  }
+  function separate() {
+    if (!draft || draft.view.state.doc !== draft.doc) return;
+    const { from, to, raw, doc } = draft;
+    const encode = (node: PMNode) => ({
+      kind: b.kind,
+      text: textOf(node),
+      rich: JSON.stringify(node.toJSON()),
+    });
+    if (doc.childCount === 1 && doc.firstChild?.content.size === 1) {
+      if (!confirm("将整段转为独立公式？已有引用会继续使用原块 ID。")) return;
+      void m.convertFormula(b, { kind: "formula", text: raw });
+      return;
+    }
+    const left = doc.cut(0, from),
+      right = doc.cut(to);
+    if (
+      !confirm(
+        "在此处拆分段落？前段保留原 ID，独立公式和剩余文字分别获得新的块 ID。",
+      )
+    )
+      return;
+    const rest: Omit<Block, "id">[] = [{ kind: "formula", text: raw }];
+    if (right.firstChild?.content.size || right.childCount > 1)
+      rest.push({ ...encode(right), kind: "paragraph" });
+    void m.convertFormula(b, encode(left), rest);
+  }
   useLayoutEffect(() => {
     const peers = groups.get(b) ?? new Set<EditorView>();
     groups.set(b, peers);
@@ -323,6 +425,15 @@ export function Rich({
       handleKeyDown(v, e) {
         if (
           !e.isComposing &&
+          e.key === "Enter" &&
+          v.state.selection instanceof NodeSelection &&
+          v.state.selection.node.type === n.inlineMath
+        ) {
+          start(v);
+          return true;
+        }
+        if (
+          !e.isComposing &&
           e.key === "/" &&
           v.state.selection.$from.parent.content.size === 0
         ) {
@@ -331,6 +442,33 @@ export function Rich({
           return true;
         }
         return false;
+      },
+      handleTextInput(v, from, to, text) {
+        if (
+          v.composing ||
+          v.state.selection.$from.parent.type.spec.code ||
+          !text.endsWith("$")
+        )
+          return false;
+        const p = v.state.doc.resolve(from),
+          prefix = p.parent.textBetween(0, p.parentOffset, "", "\uFFFC") + text;
+        if (prefix === "$$") {
+          v.dispatch(v.state.tr.delete(p.start(), to));
+          void m.add("formula", b.id);
+          return true;
+        }
+        const found = prefix.match(/(?<!\\)\$([^$\n\uFFFC]+)\$$/);
+        if (!found) return false;
+        const begin = from + text.length - found[0].length;
+        const tr = closeHistory(v.state.tr);
+        if (begin > from) tr.insertText(text.slice(0, begin - from), from, to);
+        tr.replaceWith(
+          begin,
+          Math.max(begin, to),
+          n.inlineMath.create({ rawLatex: found[1] }),
+        );
+        v.dispatch(tr);
+        return true;
       },
       dispatchTransaction(tr) {
         const applied = view.state.applyTransaction(tr),
@@ -361,6 +499,17 @@ export function Rich({
     });
     peers.add(view);
     views.set(view, b);
+    view.dom.addEventListener("inline-math", () => start(view));
+    view.dom.addEventListener("dblclick", (event) => {
+      const el = (event.target as Element).closest(".inline-equation");
+      if (!el) return;
+      const parent = el.parentNode!;
+      const at = view.posAtDOM(
+        parent,
+        Array.from(parent.childNodes).indexOf(el),
+      );
+      start(view, at, at + 1);
+    });
     return () => {
       peers.delete(view);
       views.delete(view);
@@ -372,9 +521,29 @@ export function Rich({
     if (el) el.tabIndex = enabled ? 0 : -1;
   }, [enabled, b.id]);
   return (
-    <div className="panes">
-      <div ref={ref} />
-    </div>
+    <>
+      <div className="panes">
+        <div ref={ref} />
+      </div>
+      {draft && (
+        <div className="inline-draft">
+          <FormulaEditor
+            m={m}
+            raw={draft.raw}
+            inline
+            mode="visual"
+            finish={finish}
+            separate={
+              draft.exists &&
+              draft.doc.firstChild?.isTextblock &&
+              draft.doc.childCount === 1
+                ? separate
+                : undefined
+            }
+          />
+        </div>
+      )}
+    </>
   );
 }
 export function Tools({ m }: { m: Model }) {
@@ -449,6 +618,7 @@ export function Tools({ m }: { m: Model }) {
     </button>
   );
   const options = [
+    "行内公式",
     ...Object.keys(commands),
     "链接",
     "公式",
@@ -527,6 +697,7 @@ export function Tools({ m }: { m: Model }) {
             {button("待办")}
             {button("表格")}
             {button("公式")}
+            {button("行内公式", "$x$")}
             {button("Python")}
             {button("附件")}
             <button
@@ -649,6 +820,7 @@ export function Tools({ m }: { m: Model }) {
           {button("高亮")}
           {button("链接")}
           {button("行内代码", "<>")}
+          {button("行内公式", "$x$")}
         </div>
       )}
     </>

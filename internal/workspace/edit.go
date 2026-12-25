@@ -54,6 +54,41 @@ func advance(ctx context.Context, tx *sql.Tx, id string, rev int64) error {
 	return nil
 }
 
+// A block may keep its ID across a math conversion only for one intact atom.
+func compatibleKinds(a, b Block) bool {
+	if a.Kind == b.Kind {
+		return true
+	}
+	if a.Kind == "python" || b.Kind == "python" {
+		return false
+	}
+	if b.Kind == "formula" {
+		a, b = b, a
+	}
+	if a.Kind != "formula" {
+		return true
+	}
+	var doc struct {
+		Type    string
+		Content []struct {
+			Type    string
+			Content []struct {
+				Type  string
+				Attrs struct{ RawLatex *string }
+			}
+		}
+	}
+	if json.Unmarshal([]byte(b.Rich), &doc) != nil || doc.Type != "doc" || len(doc.Content) != 1 {
+		return false
+	}
+	line := doc.Content[0]
+	if (line.Type != "paragraph" && line.Type != "heading") || len(line.Content) != 1 {
+		return false
+	}
+	atom := line.Content[0]
+	return atom.Type == "inlineMath" && atom.Attrs.RawLatex != nil && *atom.Attrs.RawLatex == a.Text && b.Text == "$"+a.Text+"$"
+}
+
 // Apply a complete ordered snapshot without allowing missing, foreign or duplicate IDs.
 // Only a new block can arrive without an ID. No deletion is implicit.
 func (s *Store) Apply(ctx context.Context, d Document) (Document, error) {
@@ -111,7 +146,7 @@ func (s *Store) Apply(ctx context.Context, d Document) (Document, error) {
 			continue
 		}
 		j, ok := prior[b.ID]
-		if !ok || (old.Blocks[j].Kind != b.Kind && !((old.Blocks[j].Kind == "paragraph" || old.Blocks[j].Kind == "heading") && (b.Kind == "paragraph" || b.Kind == "heading"))) {
+		if !ok || !compatibleKinds(old.Blocks[j], b) {
 			return Document{}, ErrInvalid
 		}
 		delete(prior, b.ID)

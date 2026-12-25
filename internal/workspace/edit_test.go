@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+func TestFormulaKindChanges(t *testing.T) {
+	f := Block{Kind: "formula", Text: " x "}
+	p := Block{Kind: "paragraph", Text: "$ x $", Rich: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"inlineMath","attrs":{"rawLatex":" x "}}]}]}`}
+	if !compatibleKinds(f, p) || !compatibleKinds(p, f) {
+		t.Fatal("lossless conversion")
+	}
+	for _, other := range []Block{{Kind: "python", Text: f.Text}, {Kind: "paragraph", Text: p.Text}, {Kind: "paragraph", Text: p.Text, Rich: strings.Replace(p.Rich, " x ", "x", 1)}} {
+		if compatibleKinds(f, other) || compatibleKinds(other, f) {
+			t.Fatal("unsafe conversion", other)
+		}
+	}
+}
+
 func TestDiskFull(t *testing.T) {
 	ctx := t.Context()
 	s, e := Open(ctx, t.TempDir(), "")
