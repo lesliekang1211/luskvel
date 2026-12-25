@@ -6,7 +6,7 @@ function frame(msg) {
   head.writeUInt32BE(body.length);
   return Buffer.concat([head, body]);
 }
-function connect(child, notify = () => {}) {
+function connect(child, notify = () => {}, progress = () => {}) {
   let buf = Buffer.alloc(0),
     seq = 0,
     closed = false;
@@ -41,6 +41,10 @@ function connect(child, notify = () => {}) {
           if (msg.jsonrpc !== "2.0") return stop();
           if (msg.method === "doc.changed" && msg.id === undefined) {
             notify(msg.params);
+            continue;
+          }
+          if (msg.method === "run.event" && msg.id === undefined) {
+            progress(msg.params);
             continue;
           }
           const item = pending.get(msg.id);

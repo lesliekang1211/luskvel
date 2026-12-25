@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const schemaVersion = 3
+const schemaVersion = 4
 
 // Bump with each desktop release even if no migrations are needed.
 const desktopRelease = "P5"

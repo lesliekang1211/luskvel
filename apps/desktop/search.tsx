@@ -107,6 +107,7 @@ export async function locate(m: Model, id: string, block: string, h?: Hit) {
         const input = block
           ? el.querySelector("textarea")
           : (el as HTMLInputElement);
+        input?.setSelectionRange(h.Start, h.End);
         input?.focus();
         input?.setSelectionRange(h.Start, h.End);
       }

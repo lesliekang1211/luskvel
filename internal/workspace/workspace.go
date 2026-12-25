@@ -135,6 +135,9 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 	if _, e = provider.Up(ctx); e != nil {
 		return nil, e
 	}
+	if _, e = s.db.ExecContext(ctx, "UPDATE runs SET state='lost' WHERE state='running'"); e != nil {
+		return nil, e
+	}
 	if e = s.initialize(ctx, prototype); e != nil {
 		return nil, e
 	}

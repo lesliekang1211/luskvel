@@ -56,7 +56,38 @@ declare global {
         moveBlock(
           m: Move & { block: string; targetRev: number },
         ): Promise<boolean>;
-        run(id: string, code: string): Promise<string>;
+        run(
+          id: string,
+          code: string,
+          block: string,
+          slot: string,
+        ): Promise<string>;
+        runs: (
+          id: string,
+          slot: string,
+          op?: string,
+          key?: string,
+          position?: number,
+        ) => Promise<import("./python").RunList>;
+        result: (
+          id: string,
+          slot: string,
+          key: string,
+        ) => Promise<import("./python").Payload>;
+        exportResult: (
+          id: string,
+          slot: string,
+          key: string,
+        ) => Promise<boolean>;
+        onRun: (
+          fn: (event: {
+            id: string;
+            slot: string;
+            run: string;
+            text?: string;
+            done?: boolean;
+          }) => void,
+        ) => () => void;
         environment(
           id: string,
           op?: string,
@@ -70,7 +101,9 @@ declare global {
           missing?: boolean;
           message?: string;
         }>;
-        session(id: string): Promise<{ active: boolean; running: boolean }>;
+        session(
+          id: string,
+        ): Promise<{ active: boolean; running: boolean; token: string }>;
         interrupt(id: string): Promise<boolean>;
         restart(id: string): Promise<boolean>;
         subscribe(

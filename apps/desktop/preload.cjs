@@ -40,7 +40,17 @@ contextBridge.exposeInMainWorld("notes", {
   save: (n) => invoke("doc.apply", n),
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),
-  run: (id, code) => invoke("run.start", { id, code }),
+  run: (id, code, block, slot) =>
+    invoke("run.start", { id, code, block, slot }),
+  runs: (id, slot, op = "list", key, position) =>
+    invoke("run.history", { id, slot, op, key, position }),
+  result: (id, slot, key) => invoke("run.read", { id, slot, key }),
+  exportResult: (id, slot, key) => invoke("run.export", { id, slot, key }),
+  onRun(fn) {
+    const handle = (_, event) => fn(event);
+    ipcRenderer.on("run.event", handle);
+    return () => ipcRenderer.removeListener("run.event", handle);
+  },
   environment: (id, op = "list", index, global) =>
     invoke("env.settings", { id, op, index, global }),
   session: (id) => invoke("session.status", { id }),

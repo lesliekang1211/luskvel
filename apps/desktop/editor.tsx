@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useRef, useContext } from "react";
 import { createRoot } from "react-dom/client";
 import { Rich } from "./rich";
 import "./studio.css";
+import { Python } from "./python";
 import { Equation } from "./formula";
 import "./tokens.css";
 import "./style.css";
@@ -16,84 +17,6 @@ function Source({ model, b }: { model: Model; b: Block }) {
     <Equation model={model} b={b} />
   ) : (
     <Python model={model} b={b} />
-  );
-}
-function Python({ model: m, b }: { model: Model; b: Block }) {
-  const [result, show] = useState<{ text: string; code: string }>();
-  const [running, busy] = useState(false);
-  const [message, notify] = useState("");
-  async function run() {
-    if (running) return;
-    const id = m.doc.id,
-      code = b.text;
-    busy(true);
-    notify("");
-    try {
-      if (!(await m.flush()) || m.doc.id !== id) return;
-      const text = await window.notes.run(id, code);
-      if (text === "已取消" && result) notify("已取消，保留上次输出");
-      else show({ text, code });
-      if (m.doc.id === id) await m.flush();
-    } catch {
-      notify("运行失败，请检查顶部 Python 环境或会话");
-    } finally {
-      busy(false);
-    }
-  }
-  return (
-    <div className="source">
-      <div className="source-title">
-        <Icon name="code" />
-        Python
-        {running && (
-          <button onClick={() => void window.notes.interrupt(m.doc.id)}>
-            中断
-          </button>
-        )}
-        {
-          <Action
-            icon="play"
-            label="在本机运行"
-            className="run end"
-            disabled={running}
-            onClick={run}
-          >
-            {running ? "运行中…" : "在本机运行"}
-          </Action>
-        }
-      </div>
-      <textarea
-        aria-label="Python"
-        rows={2}
-        placeholder="输入 Python 代码"
-        spellCheck={false}
-        value={b.text}
-        onChange={(e) => m.edit(b, e.target.value)}
-      />
-      {
-        <div className="output" aria-live="polite">
-          <div>
-            <Icon name="terminal" size={15} />
-            运行输出
-            <span>
-              {running
-                ? "等待本机结果"
-                : message ||
-                  (result?.text === "已取消"
-                    ? ""
-                    : result?.code !== undefined && result.code !== b.text
-                      ? "代码已修改，显示上次结果"
-                      : result
-                        ? result.text
-                          ? ""
-                          : "无输出"
-                        : "尚未运行")}
-            </span>
-          </div>
-          <pre>{result?.text}</pre>
-        </div>
-      }
-    </div>
   );
 }
 function Handle({

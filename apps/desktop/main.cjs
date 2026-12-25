@@ -66,10 +66,17 @@ async function start() {
     [path.join(app.getPath("userData"), "workspace")],
     { windowsHide: true },
   );
-  call = connect(child, (event) => {
-    if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
-      w.webContents.send("doc.changed", change.parse(event));
-  });
+  call = connect(
+    child,
+    (event) => {
+      if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
+        w.webContents.send("doc.changed", change.parse(event));
+    },
+    (event) => {
+      if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
+        w.webContents.send("run.event", event);
+    },
+  );
   const info = await call("system.hello", hello);
   if (
     info.major !== hello.major ||
@@ -84,6 +91,20 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "run.export") {
+        const content = await call("run.read", params);
+        const picked = await dialog.showSaveDialog(w, {
+          title: "另存运行输出",
+          defaultPath: "output.txt",
+        });
+        if (picked.canceled) return { value: false };
+        await fs.promises.writeFile(
+          picked.filePath,
+          content.Outputs.map((x) => x.Text).join("\n"),
+          { flag: "wx" },
+        );
+        return { value: true };
+      }
       if (method === "env.settings")
         return { value: await environments.settings(params) };
       if (method === "media.read" || method === "media.paste") {
@@ -420,11 +441,31 @@ else
       handle(
         "session.status",
         z.object({ id }),
-        z.object({ active: z.boolean(), running: z.boolean() }),
+        z.object({
+          active: z.boolean(),
+          running: z.boolean(),
+          token: z.string(),
+        }),
       );
       for (const method of ["run.interrupt", "session.restart"])
         handle(method, z.object({ id }), z.boolean());
-      handle("run.start", z.object({ id, code: text }), text);
+      const placement = z.object({ id, slot: id });
+      handle(
+        "run.history",
+        placement.extend({
+          op: z.enum(["list", "star", "delete", "keep", "clear"]),
+          key: id.optional(),
+          position: rev.optional(),
+        }),
+        z.unknown(),
+      );
+      for (const name of ["run.read", "run.export"])
+        handle(name, placement.extend({ key: id }), z.unknown());
+      handle(
+        "run.start",
+        z.object({ id, code: text, block: id.optional(), slot: id.optional() }),
+        text,
+      );
       const lifecycle = require("./lifecycle.cjs")(w, {
         trusted,
         shutdown,

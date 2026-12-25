@@ -9,15 +9,18 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
 type Session struct {
-	Python string
-	cmd    *exec.Cmd
-	input  io.WriteCloser
-	output io.Reader
-	seq    int
+	Python, Token string
+	Ordinal       int
+	Lost          atomic.Bool
+	cmd           *exec.Cmd
+	input         io.WriteCloser
+	output        io.Reader
+	seq           int
 }
 
 func (s *Session) Close() {
@@ -32,7 +35,7 @@ func (s *Session) Close() {
 	s.cmd = nil
 }
 
-func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code string) (string, error) {
+func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code string, progress func(string)) (json.RawMessage, error) {
 	if s.cmd == nil {
 		python := s.Python
 		if python == "" {
@@ -44,24 +47,24 @@ func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code strin
 		cmd := exec.Command(python, "-I", "python/adapter/main.py")
 		var err error
 		if s.input, err = cmd.StdinPipe(); err != nil {
-			return "", err
+			return nil, err
 		}
 		if s.output, err = cmd.StdoutPipe(); err != nil {
 			s.input.Close()
-			return "", err
+			return nil, err
 		}
 		if err = cmd.Start(); err != nil {
 			s.input.Close()
-			return "", err
+			return nil, err
 		}
 		s.cmd = cmd
 	}
 	s.seq++
 	id := strconv.Itoa(s.seq)
 	input := s.input
-	if transport.Write(input, map[string]any{"jsonrpc": "2.0", "id": id, "method": "kernel.execute", "params": map[string]string{"code": code}}) != nil {
+	if transport.Write(input, map[string]any{"jsonrpc": "2.0", "id": id, "method": "kernel.execute", "params": map[string]any{"code": code, "rich": progress != nil}}) != nil {
 		s.Close()
-		return "", errors.New("adapter disconnected")
+		return nil, errors.New("adapter disconnected")
 	}
 	// Keep the control pipe writable while the foreground reader waits for IOPub.
 	done, stopped := make(chan struct{}), make(chan struct{})
@@ -91,19 +94,21 @@ func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code strin
 	var err error
 	for {
 		err = transport.Read(s.output, &res)
+		if progress != nil && res.ID == "event-"+id {
+			var text string
+			if json.Unmarshal(res.Result, &text) == nil {
+				progress(text)
+			}
+		}
 		if err != nil || res.ID == id {
 			break
 		}
 	}
 	close(done)
 	<-stopped
-	var text string
-	if err != nil || json.Unmarshal(res.Result, &text) != nil {
+	if err != nil {
 		s.Close()
-		return "", errors.New("adapter lost")
+		return nil, errors.New("adapter lost")
 	}
-	if text == "会话异常，请重启会话" {
-		s.Close()
-	}
-	return text, nil
+	return res.Result, nil
 }

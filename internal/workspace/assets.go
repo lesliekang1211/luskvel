@@ -93,7 +93,7 @@ func (s *Store) collect(ctx context.Context, tx *sql.Tx) error {
 	if _, e := tx.ExecContext(ctx, "DELETE FROM fragments WHERE NOT EXISTS(SELECT 1 FROM parts WHERE parts.hash=fragments.hash)"); e != nil {
 		return e
 	}
-	garbage, e := stringsFor(ctx, tx, `SELECT hash FROM assets EXCEPT SELECT hash FROM attachments EXCEPT SELECT json_extract(j.value,'$.Hash') FROM fragments f,json_each(f.payload,'$.Files') j WHERE j.type='object'`)
+	garbage, e := stringsFor(ctx, tx, `SELECT hash FROM assets EXCEPT SELECT payload FROM runs WHERE payload IS NOT NULL EXCEPT SELECT hash FROM attachments EXCEPT SELECT json_extract(j.value,'$.Hash') FROM fragments f,json_each(f.payload,'$.Files') j WHERE j.type='object'`)
 	if e != nil {
 		return e
 	}

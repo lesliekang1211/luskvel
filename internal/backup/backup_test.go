@@ -2,6 +2,7 @@ package backup
 
 import (
 	"bytes"
+	"encoding/base64"
 	"luskvel/internal/workspace"
 	"os"
 	"path/filepath"
@@ -30,6 +31,12 @@ func TestOffline(t *testing.T) {
 	png, e := os.ReadFile("../../docs/p2/embed.png")
 	check(t, e)
 	image := filepath.Join(t.TempDir(), "合成.png")
+	run := workspace.Run{ID: "synthetic", Doc: id, Placement: first, Source: first, Started: time.Now().UnixMilli(), State: "ok", Environment: "Python"}
+	check(t, s.BeginRun(ctx, run))
+	output := workspace.Payload{Code: "display(image)", Outputs: []workspace.Output{{Kind: "plot", Text: base64.StdEncoding.EncodeToString(png)}}}
+	check(t, s.FinishRun(ctx, run, output))
+	_, e = s.RunHistory(ctx, id, first, "star", run.ID, 0)
+	check(t, e)
 	check(t, os.WriteFile(image, png, 0600))
 	target := read().Blocks[2].ID
 	for _, block := range []string{first, target} {
@@ -105,6 +112,16 @@ func TestOffline(t *testing.T) {
 		db, e := workspace.Open(ctx, filepath.Join(dest, "workspace"), "")
 		check(t, e)
 		defer db.Close()
+		list, err := db.RunHistory(ctx, id, first, "list", "", 0)
+		check(t, err)
+		if len(list.Items) != 1 || !list.Items[0].Starred {
+			t.Fatal("missing starred run")
+		}
+		savedPlot, err := db.ReadRun(ctx, id, first, list.Display)
+		check(t, err)
+		if savedPlot.Code != output.Code || len(savedPlot.Outputs) != 1 || savedPlot.Outputs[0].Text != output.Outputs[0].Text {
+			t.Fatal("lost plot")
+		}
 		organizer, err := db.Library(ctx, "list", workspace.LibraryItem{})
 		check(t, err)
 		if len(organizer.Items) != 1 || organizer.Items[0].Block != first || organizer.Items[0].Label != "实验/光学" {

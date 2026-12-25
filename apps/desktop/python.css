@@ -46,3 +46,99 @@
 #environment button:disabled {
   opacity: 0.55;
 }
+.source .py-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.py-code .cm-editor {
+  background: var(--paper);
+  font-size: 14px;
+  min-height: 66px;
+  max-height: 45vh;
+}
+.py-code .cm-scroller {
+  font: 14px/1.65 var(--mono);
+}
+.py-code .cm-gutters,
+.py-code .cm-tooltip {
+  background: var(--cell);
+  color: var(--muted);
+  border-color: var(--line);
+}
+.py-code .cm-content {
+  caret-color: var(--accent);
+  padding: 8px;
+}
+.py-code .cm-focused {
+  outline: none;
+  box-shadow: inset 2px 0 var(--accent);
+}
+:root[data-theme="dark"] .py-code .cm-line span {
+  color: var(--accent);
+}
+.py-cell .output > div,
+.py-cell .source-title {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.py-cell button {
+  font-size: var(--small);
+  min-height: 24px;
+}
+.py-cell .output button {
+  color: var(--accent);
+}
+.py-cell .interrupt,
+.py-item.error,
+.py-item.stderr {
+  color: var(--danger);
+}
+.py-item,
+.py-history {
+  overflow: auto;
+  max-height: 40vh;
+  padding: 4px 10px;
+  user-select: text;
+}
+.py-item pre,
+.py-cell .py-source {
+  padding: 5px;
+}
+.py-item img {
+  display: block;
+  max-width: 100%;
+  max-height: 36vh;
+  object-fit: contain;
+}
+.py-item table {
+  border-collapse: collapse;
+  font: var(--ui)/1.6 var(--sans);
+}
+.py-item td,
+.py-item th {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+}
+.py-history,
+.py-meta {
+  font: var(--small)/1.7 var(--sans);
+  color: var(--muted);
+  padding: 4px 12px;
+}
+.py-history select {
+  background: var(--paper);
+}
+.py-history > div {
+  display: flex;
+  justify-content: space-between;
+}
+.py-live,
+.py-item.progress {
+  color: var(--detail);
+}

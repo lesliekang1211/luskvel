@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/google/uuid"
 	"luskvel/internal/backup"
 	"luskvel/internal/execution"
 	"luskvel/internal/transport"
@@ -21,15 +22,15 @@ type request struct {
 	Params              struct {
 		Major, Format, MaxBytes int
 		workspace.Document
-		Item                workspace.LibraryItem
-		Query               workspace.Search
-		Target, Block, Code string
-		TargetRev           int64
-		Position            int
-		Kind                string
-		Selected            []string
-		Op, Key, Name, Path string
-		Days                int
+		Item                      workspace.LibraryItem
+		Query                     workspace.Search
+		Target, Block, Code, Slot string
+		TargetRev                 int64
+		Position                  int
+		Kind                      string
+		Selected                  []string
+		Op, Key, Name, Path       string
+		Days                      int
 	}
 }
 type kernel struct {
@@ -73,18 +74,6 @@ func classify(e error) object {
 		return failure(-32005, "storage failure")
 	}
 }
-func (k *kernel) execute(ctx context.Context, q request, session *execution.Session) {
-	id := q.Params.ID
-	defer k.wg.Done()
-	ch, _ := k.busy.Load(id)
-	value, e := session.Run(ctx, ch.(chan struct{}), q.Params.Code)
-	k.busy.Delete(id)
-	if e != nil {
-		k.send(object{"id": q.ID, "error": failure(-32003, "python unavailable")})
-		return
-	}
-	k.send(object{"id": q.ID, "result": value})
-}
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--backup" {
 		var q backup.Request
@@ -121,7 +110,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 2, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library"}}
+				r["result"] = object{"major": 2, "minor": 3, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "run.history", "run.read", "run.interrupt", "session.status", "session.restart", "run.event", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -225,6 +214,10 @@ func main() {
 				e = k.store.MoveBlock(ctx, m)
 				r["result"] = true
 				changed = []string{p.ID, p.Target}
+			case "run.read":
+				r["result"], e = k.store.ReadRun(ctx, p.ID, p.Slot, p.Key)
+			case "run.history":
+				r["result"], e = k.store.RunHistory(ctx, p.ID, p.Slot, p.Op, p.Key, p.Position)
 			case "run.interrupt":
 				interrupt, found := k.busy.Load(p.ID)
 				if found {
@@ -236,7 +229,11 @@ func main() {
 				r["result"] = found
 			case "session.status":
 				_, busy := k.busy.Load(p.ID)
-				r["result"] = object{"active": k.sessions[p.ID] != nil, "running": busy}
+				token := ""
+				if sess := k.sessions[p.ID]; sess != nil && !sess.Lost.Load() {
+					token = sess.Token
+				}
+				r["result"] = object{"active": token != "", "running": busy, "token": token}
 			case "session.restart":
 				if _, busy := k.busy.Load(p.ID); busy {
 					r["error"] = failure(-32006, "session busy")
@@ -256,15 +253,30 @@ func main() {
 					r["error"] = failure(-32006, "session busy")
 					break
 				}
-				if k.sessions[p.ID] == nil {
-					k.sessions[p.ID] = &execution.Session{Python: p.Path}
+				if k.sessions[p.ID] == nil || k.sessions[p.ID].Lost.Load() {
+					k.sessions[p.ID] = &execution.Session{Python: p.Path, Token: uuid.NewString()}
 				} else if k.sessions[p.ID].Python != p.Path {
 					k.busy.Delete(p.ID)
 					r["error"] = failure(-32006, "restart required")
 					break
 				}
 				k.wg.Add(1)
-				go k.execute(runCtx, q, k.sessions[p.ID])
+				sess := k.sessions[p.ID]
+				sess.Ordinal++
+				run := workspace.Run{ID: uuid.Must(uuid.NewV7()).String(), Doc: p.ID, Placement: p.Slot, Source: p.Block, Started: time.Now().UnixMilli(), Session: sess.Token, Ordinal: sess.Ordinal}
+				if p.Block != "" {
+					e = k.store.CheckCode(ctx, p.ID, p.Slot, p.Block, p.Code)
+					if e == nil {
+						e = k.store.BeginRun(ctx, run)
+					}
+					if e != nil {
+						sess.Ordinal--
+						k.wg.Done()
+						k.busy.Delete(p.ID)
+						break
+					}
+				}
+				go k.execute(runCtx, q, sess, run)
 				continue
 			default:
 				r["error"] = failure(-32601, "unknown method")
