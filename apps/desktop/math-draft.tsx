@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { MathfieldElement } from "mathlive";
-import "mathlive/fonts.css";
+import { issue } from "./math-render";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { history, historyKeymap, defaultKeymap } from "@codemirror/commands";
 import {
@@ -11,34 +11,7 @@ import {
 import { stexMath } from "@codemirror/legacy-modes/mode/stex";
 import { EditorState } from "@codemirror/state";
 import { Preview, type DraftProps } from "./formula";
-import katex from "katex";
-
-MathfieldElement.fontsDirectory = null;
-MathfieldElement.soundsDirectory = null;
-
-function issue(raw: string) {
-  try {
-    katex.renderToString(raw, {
-      throwOnError: true,
-      trust: false,
-      maxSize: 10,
-      maxExpand: 500,
-      strict: "ignore",
-    });
-    return "";
-  } catch (error) {
-    const { position } = error as { position?: number };
-    const before = raw.slice(0, position ?? 0).split("\n");
-    return (
-      "第 " +
-      before.length +
-      " 行，第 " +
-      (before.at(-1)!.length + 1) +
-      " 列附近无法排版。请检查命令或括号，可保留原始源码。"
-    );
-  }
-}
-
+import { MathTools, expand } from "./math-tools";
 export default function MathDraft({
   raw,
   mode: initial,
@@ -55,7 +28,6 @@ export default function MathDraft({
     done = useRef(false),
     composing = useRef(false);
   const field = useRef<MathfieldElement | null>(null);
-  const code = useRef<EditorView | null>(null);
   function update(text: string) {
     draft.current = text;
     show(text);
@@ -68,17 +40,31 @@ export default function MathDraft({
   useLayoutEffect(() => {
     const panel = root.current!;
     const leave = () => {
+      if (done.current) return true;
       if (composing.current) return false;
+      if (draft.current !== raw && issue(draft.current)) {
+        m.report("公式暂时无法排版，请先保留源码或取消修改");
+        return false;
+      }
       end(true, false);
       return true;
     };
     m.finishFormula = leave;
     const outside = (event: PointerEvent) => {
-      if (!event.composedPath().includes(panel)) leave();
+      if (!event.composedPath().includes(panel) && !leave()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    const focusOutside = (event: FocusEvent) => {
+      if (!event.composedPath().includes(panel) && !leave())
+        panel.querySelector<HTMLElement>(".confirm-math")?.focus();
     };
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", focusOutside, true);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", focusOutside, true);
       if (m.finishFormula === leave) m.finishFormula = undefined;
     };
   }, []);
@@ -109,11 +95,9 @@ export default function MathDraft({
           ],
         }),
       });
-      code.current = view;
       view.focus();
       return () => {
         view.destroy();
-        code.current = null;
       };
     }
     const mf = new MathfieldElement();
@@ -121,7 +105,9 @@ export default function MathDraft({
     el.append(mf);
     mf.setAttribute("aria-label", "可视化公式");
     mf.mathVirtualKeyboardPolicy = "manual";
+    mf.defaultMode = inline ? "inline-math" : "math";
     mf.inlineShortcuts = {};
+    mf.onInlineShortcut = () => "";
     mf.smartMode = false;
     mf.menuItems = [];
     try {
@@ -129,8 +115,11 @@ export default function MathDraft({
     } catch {
       change("source");
     }
+    const original = draft.current,
+      initialVisual = mf.getValue("latex");
     const onInput = () => {
-      update(mf.getValue("latex"));
+      const latex = mf.getValue("latex");
+      update(latex === initialVisual ? original : latex);
     };
     mf.addEventListener("input", onInput);
     mf.focus();
@@ -153,9 +142,30 @@ export default function MathDraft({
         if (
           e.nativeEvent.isComposing ||
           composing.current ||
+          (e.target as HTMLElement).closest(".math-tools") ||
           e.target instanceof HTMLButtonElement
         )
           return;
+        const mf = field.current;
+        if (mf && e.target === mf && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const handled =
+            (e.key === " " && expand(mf)) ||
+            (e.key === "Tab" &&
+              mf.getValue().includes("\\placeholder") &&
+              mf.executeCommand(
+                e.shiftKey
+                  ? "moveToPreviousPlaceholder"
+                  : "moveToNextPlaceholder",
+              )) ||
+            (e.key === "Enter" &&
+              e.shiftKey &&
+              mf.executeCommand("addRowAfter"));
+          if (handled) {
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+          }
+        }
         if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
           e.preventDefault();
           e.stopPropagation();
@@ -177,12 +187,21 @@ export default function MathDraft({
           LaTeX 源码
         </button>
         {separate && (
-          <button disabled={value !== raw} onClick={separate}>
+          <button
+            disabled={value !== raw}
+            title={
+              value !== raw
+                ? "请先确认修改，再拆出公式"
+                : "将行内公式变为独立块"
+            }
+            onClick={separate}
+          >
             转独立公式
           </button>
         )}
         <span className="end">{inline ? "行内" : "独立块"}</span>
       </div>
+      {mode === "visual" && <MathTools field={field} raw={value} />}
       <div className="math-input" ref={host} />
       {mode === "source" ? (
         <Preview raw={value} />
@@ -190,6 +209,9 @@ export default function MathDraft({
         <pre className="math-raw">{value}</pre>
       )}
       {problem && <div role="alert">{problem}</div>}
+      {!problem && value.includes("\\placeholder{}") && (
+        <div className="math-tip">Tab 切换占位符，Shift + Tab 返回上一处。</div>
+      )}
       <div className="math-actions">
         <small>Enter 确认　Esc 取消</small>
         <button className="end cancel-math" onClick={() => end(false)}>

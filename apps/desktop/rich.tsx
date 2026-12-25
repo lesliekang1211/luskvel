@@ -302,12 +302,7 @@ export function Rich({
       });
   }
   function separate() {
-    if (
-      !draft ||
-      draft.view.state.doc !== draft.doc ||
-      !confirm("在此处拆分段落？前段保留原 ID，独立公式和后段将获得新的块 ID。")
-    )
-      return;
+    if (!draft || draft.view.state.doc !== draft.doc) return;
     const { from, to, raw, doc } = draft;
     const encode = (node: PMNode) => ({
       kind: b.kind,
@@ -315,11 +310,18 @@ export function Rich({
       rich: JSON.stringify(node.toJSON()),
     });
     if (doc.childCount === 1 && doc.firstChild?.content.size === 1) {
+      if (!confirm("将整段转为独立公式？已有引用会继续使用原块 ID。")) return;
       void m.convertFormula(b, { kind: "formula", text: raw });
       return;
     }
     const left = doc.cut(0, from),
       right = doc.cut(to);
+    if (
+      !confirm(
+        "在此处拆分段落？前段保留原 ID，独立公式和剩余文字分别获得新的块 ID。",
+      )
+    )
+      return;
     const rest: Omit<Block, "id">[] = [{ kind: "formula", text: raw }];
     if (right.firstChild?.content.size || right.childCount > 1)
       rest.push({ ...encode(right), kind: "paragraph" });

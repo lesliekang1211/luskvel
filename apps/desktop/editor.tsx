@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { Rich } from "./rich";
 import "./studio.css";
 import { Equation } from "./formula";
-import "katex/dist/katex.min.css";
 import "./tokens.css";
 import "./style.css";
 import { Action, Icon, Logo, WindowControls } from "./ui";

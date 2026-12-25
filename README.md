@@ -1,5 +1,12 @@
 # Luskvel · Windows 离线开发版
 
+P4 支持行内和独立 LaTeX 公式。[公式操作与测试截图](docs/p4-evidence.md)
+
+- 在正文输入 `$a+b$`，或在空段落输入 `$$` 新建独立公式。双击公式进入可视化编辑，也可切换到 LaTeX 源码。点“转独立公式”前先确认行内修改。
+- 从“常用”下拉框选择微积分、概率统计、矩阵、分段、多行对齐等结构。Tab 切换占位符，Shift+Enter 在矩阵或分段内加行。多行对齐按每行的等号排列，也可用 `&` 指定位置。
+- 在可视化编辑器内输入 `alpha` 或 `sqrt` 后按空格展开，Ctrl+Z 撤销。“我的模板”使用英文字母命名，`#?` 表示占位符。模板保存在当前 Electron 用户配置中，工作空间备份不包含这些设置。
+- Enter 确认，Esc 取消。无法排版时可点“保留源码”。确认后，独立公式聚焦时按 Ctrl+Z 撤销该次修改，行内修改可在原段落中撤销。旧版不能识别新的行内节点，请避免用旧版改写这些笔记。
+
 P3 增加可恢复的分屏工作区、富文本工具、全文检索和笔记整理。[操作截图与验证范围](docs/p3-evidence.md)
 
 - 空段落按 / 查找编辑命令。Ctrl 点多个块柄可批量设置格式。右键分屏按钮切换布局，右键标签固定，Ctrl+Shift+T 恢复最近关闭的标签。
@@ -48,6 +55,7 @@ pnpm test
 pnpm smoke
 pnpm smoke:p2
 pnpm smoke:p3
+pnpm smoke:p4
 python -X utf8 tests/adapter.py
 pnpm sdk
 go test -count=1 -v ./internal/storage

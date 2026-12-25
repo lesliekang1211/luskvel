@@ -1,5 +1,4 @@
 import { lazy, Suspense, useRef, useState, useEffect } from "react";
-import katex from "katex";
 import { Action, Icon } from "./ui";
 import type { Model, Block } from "./model";
 import "./formula.css";
@@ -28,26 +27,22 @@ export function FormulaEditor(props: DraftProps) {
   );
 }
 
-export function draw(el: HTMLElement, raw: string, displayMode: boolean) {
-  el.replaceChildren();
-  try {
-    if (!raw) {
-      el.textContent = "双击输入公式";
-      return;
-    }
-    katex.render(raw, el, {
-      throwOnError: true,
-      displayMode,
-      trust: false,
-      strict: "ignore",
-      maxSize: 10,
-      maxExpand: 500,
+const draws = new WeakMap<HTMLElement, symbol>();
+function draw(el: HTMLElement, raw: string, displayMode: boolean) {
+  const token = Symbol();
+  draws.set(el, token);
+  el.textContent = raw || "双击输入公式";
+  if (!raw) return;
+  void import("./math-render")
+    .then(({ renderMath }) => {
+      if (draws.get(el) === token)
+        el.replaceChildren(renderMath(raw, displayMode));
+    })
+    .catch(() => {
+      if (draws.get(el) !== token) return;
+      el.classList.add("math-fallback");
+      el.title = "暂时无法排版，已保留原始 LaTeX";
     });
-  } catch {
-    el.textContent = raw;
-    el.classList.add("math-fallback");
-    el.title = "暂时无法排版，已保留原始 LaTeX";
-  }
 }
 export function Preview({ raw }: { raw: string }) {
   const ref = useRef<HTMLDivElement>(null);

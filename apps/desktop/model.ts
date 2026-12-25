@@ -362,8 +362,11 @@ export class Model {
           )
             return;
           if (kind === "formula") {
-            document
-              .getElementById("b-" + b.id)
+            const target =
+              fromMirror && document.querySelector(".layout.dual")
+                ? document.querySelector('[data-copy="' + b.id + '"]')
+                : document.getElementById("b-" + b.id);
+            target
               ?.querySelector<HTMLElement>('[aria-label="编辑公式"]')
               ?.click();
             return;

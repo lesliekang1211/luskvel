@@ -21,7 +21,7 @@
     "@tiptap/core": "3",
     "@tiptap/pm": "3",
     "@tiptap/starter-kit": "3",
-    "katex": "0.16",
+    "dompurify": "^3.5.2",
     "mathlive": "^0.111.4",
     "react": "19",
     "react-dom": "19",

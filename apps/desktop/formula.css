@@ -116,6 +116,80 @@ math-field::part(menu-toggle) {
   color: var(--on-solid);
   padding: 0 14px;
 }
+.math-tip {
+  padding: 4px 12px;
+  color: var(--accent);
+  font-size: var(--small);
+}
 .math-wait {
   padding: 10px;
+}
+.math-tools {
+  background: var(--cell);
+  border-bottom: 1px solid var(--line);
+  padding: 5px 10px;
+}
+.math-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--small);
+}
+.math-row + .math-row {
+  margin-top: 5px;
+}
+.math-row small,
+.math-row label {
+  font-size: inherit;
+  color: var(--muted);
+}
+.math-row .symbol {
+  min-width: 30px;
+  font:
+    17px/1.25 "Cambria Math",
+    serif;
+}
+.math-row input,
+.math-row select,
+.math-row textarea {
+  min-height: 26px;
+  max-width: 100%;
+  padding: 3px 6px;
+  background: var(--paper);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.math-row input:first-child {
+  width: 90px;
+}
+.math-row input:nth-child(2),
+.math-row textarea {
+  flex: 1 1 160px;
+  min-width: 0;
+  font: 13px/1.5 var(--mono);
+}
+.math-row textarea {
+  min-height: 52px;
+  max-height: 160px;
+  resize: vertical;
+}
+.math-row label select {
+  margin-left: 4px;
+}
+.math-tools button:disabled {
+  opacity: 0.5;
+}
+.math-row > span {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.math-draft .math-raw {
+  margin: 0;
+  overflow: auto;
+}
+.inline-equation .math-fallback,
+.inline-equation.math-fallback {
+  white-space: pre-wrap;
 }

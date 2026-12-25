@@ -656,7 +656,7 @@ pre {
 pre:empty {
   display: none;
 }
-.source.preview textarea {
+.source.preview > textarea {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -681,7 +681,9 @@ pre:empty {
   overflow: auto;
   font-size: 17px;
 }
-.math .katex-display {
+.math > .ML__latex {
+  display: block;
+  text-align: center;
   width: max-content;
   min-width: 100%;
   margin: 0;
