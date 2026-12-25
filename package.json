@@ -10,6 +10,7 @@
     "smoke:p2": "node tests/p2-run.cjs",
     "smoke:p4": "node tests/p4-run.cjs",
     "smoke:p3": "node tests/p3-run.cjs",
+    "smoke:p6": "node tests/p6-run.cjs",
     "smoke:p5": "node tests/p5-run.cjs",
     "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
   },

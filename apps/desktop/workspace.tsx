@@ -1,3 +1,5 @@
+import { Pages, type Page } from "./pages";
+import "./pages.css";
 import { Environment } from "./environment";
 import {
   createContext,
@@ -523,6 +525,21 @@ export function Workspace({
     remember((v) => [id, ...v.filter((k) => k !== id)].slice(0, 20));
     setTabs((t) => t.filter((item) => item !== id));
   }
+  const [page, selectPage] = useState<Page>("tree");
+  const [host, mount] = useState<HTMLElement | null>(null);
+  function visit(next: Page) {
+    if (host?.querySelector('[data-guarded="true"]')) {
+      m.report("请先完成备份操作并保存密钥");
+      return;
+    }
+    focus(false);
+    hide(false);
+    if (narrow) inspect(false);
+    selectPage(next);
+  }
+  useLayoutEffect(() => {
+    if (page !== "tree") host?.focus();
+  }, [page, host]);
   const [filter, filterTree] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const parent = index.byId.get(d.parent);
@@ -535,12 +552,17 @@ export function Workspace({
     if (compact) hide(true);
   }
   function open(id: string) {
+    visit("tree");
     filterTree("");
     find(false);
     dismiss();
     if (id !== d.id) void m.open(id);
   }
   function toggleNav() {
+    if (page !== "tree") {
+      visit("tree");
+      return;
+    }
     if (zen) {
       focus(false);
       hide(false);
@@ -548,6 +570,11 @@ export function Workspace({
     if (narrow) inspect(false);
   }
   function toggleSide() {
+    if (page !== "tree") {
+      visit("tree");
+      inspect(true);
+      return;
+    }
     if (compact) hide(true);
     if (zen) {
       focus(false);
@@ -615,12 +642,13 @@ export function Workspace({
         e.preventDefault();
         find(true);
       }
-      if (e.key === "F8") {
+      if (e.key === "F8" && !host?.querySelector('[data-guarded="true"]')) {
         e.preventDefault();
         focus((v) => !v);
       }
       if (e.key === "Escape" && !document.querySelector(":popover-open")) {
-        dismiss();
+        if (page !== "tree" && !zen) visit("tree");
+        else dismiss();
         focus(false);
       }
     };
@@ -630,7 +658,7 @@ export function Workspace({
       window.removeEventListener("resize", update);
       window.removeEventListener("keydown", key);
     };
-  }, [narrow, compact, search, m, closed, tabs, pin, d.id]);
+  }, [narrow, compact, search, page, host, m, closed, tabs, pin, d.id]);
   const bad = /失败|冲突|请检查/.test(m.status);
 
   const activeTitle = d.title || "未命名文档";
@@ -647,7 +675,7 @@ export function Workspace({
       className={[
         "layout",
         hidden ? "no-tree" : "",
-        inspecting ? "show-info" : "",
+        inspecting && page === "tree" ? "show-info" : "",
         zen ? "zen" : "",
         split ? "dual" : "",
       ].join(" ")}
@@ -712,32 +740,47 @@ export function Workspace({
         </div>
       </header>
       <div className="work">
-        <div className="rail">
-          <Action
-            label="文档树"
-            icon="book"
-            size={19}
-            aria-pressed={!hidden}
-            onClick={toggleNav}
-          />
-          <SearchButton m={m} />
-          <Library m={m} />
-          <Action
-            label="文档层级与属性"
-            icon="graph"
-            size={19}
-            aria-pressed={inspecting}
-            onClick={toggleSide}
-          />
-          <Timeline m={m} />
-          <Backups m={m} />
-          <Action
-            className="bottom"
-            label="切换专注模式 · F8"
-            icon="focus"
-            size={19}
-            onClick={() => focus(true)}
-          />
+        <Pages.Provider value={{ page, host, visit }}>
+          <div role="navigation" className="rail" aria-label="工作区页面">
+            <Action
+              label="文档树"
+              icon="book"
+              size={19}
+              aria-pressed={page === "tree"}
+              onClick={toggleNav}
+            />
+            <SearchButton m={m} />
+            <Library m={m} />
+            <Action
+              label="文档层级与属性"
+              icon="graph"
+              size={19}
+              id="graph"
+              aria-pressed={page === "graph"}
+              onClick={() => visit("graph")}
+            />
+            <Timeline m={m} />
+            <Backups m={m} />
+            <Action
+              className="bottom"
+              label="切换专注模式 · F8"
+              icon="focus"
+              size={19}
+              onClick={() => {
+                if (!host?.querySelector('[data-guarded="true"]')) focus(true);
+              }}
+            />
+          </div>
+        </Pages.Provider>
+        <div className="page-host" data-page={page} tabIndex={-1} ref={mount}>
+          {page === "graph" && (
+            <Inspector
+              m={m}
+              index={index}
+              open={open}
+              close={() => visit("tree")}
+            />
+          )}
         </div>
         <aside className="sidebar">
           <div className="library">
@@ -771,7 +814,7 @@ export function Workspace({
           )}
           <Outline m={m} dismiss={dismiss} />
         </aside>
-        {!hidden && !compact && !zen && grip(0)}
+        {page === "tree" && !hidden && !compact && !zen && grip(0)}
         <main>
           <div className="tabs" aria-label="本次打开的文档">
             {tabs.map((id) => {
@@ -957,7 +1000,7 @@ export function Workspace({
               id="inspect"
               label="切换文档信息"
               icon="inspectors"
-              aria-pressed={inspecting && !zen}
+              aria-pressed={page === "tree" && inspecting && !zen}
               onClick={toggleSide}
             />
             <Action
@@ -1034,16 +1077,20 @@ export function Workspace({
             </div>
           </div>
         </main>
-        {inspecting && !narrow && !zen && grip(1)}
-        {!zen && ((compact && !hidden) || (narrow && inspecting)) && (
-          <button className="shade" aria-label="收起浮层" onClick={dismiss} />
+        {page === "tree" && inspecting && !narrow && !zen && grip(1)}
+        {!zen &&
+          ((compact && !hidden && page === "tree") ||
+            (narrow && inspecting)) && (
+            <button className="shade" aria-label="收起浮层" onClick={dismiss} />
+          )}
+        {page !== "graph" && (
+          <Inspector
+            m={m}
+            index={index}
+            open={open}
+            close={() => inspect(false)}
+          />
         )}
-        <Inspector
-          m={m}
-          index={index}
-          open={open}
-          close={() => inspect(false)}
-        />
       </div>
       <div className={"status" + (bad ? " error" : "")}>
         <span role="status" title={m.status}>
