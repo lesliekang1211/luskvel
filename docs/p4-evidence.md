@@ -20,3 +20,7 @@ Windows 本机使用临时资料目录与合成笔记。[Electron 测试](../tes
 - [x] 第二次重开[科研笔记样本](p4/structures.png)，核对矩阵、分段、光子能量推导及本机 SymPy 1.14.0 对 x² 积分所得的 LaTeX 样本。静态显示、编辑和源码预览均可打开，关闭后原文与修订号不变。
 - [x] pnpm build、go vet ./...、TEST_PYTHON=1 的 pnpm test 和 pnpm smoke、pnpm smoke:p2、pnpm smoke:p3、pnpm smoke:p4 全部通过。P4 另跑一次扩展用例，逐个检查 67 个工具按钮插入内容非空且未报排版错误，六种矩阵定界符的环境名及错误状态均符合预期。两次完整运行的标题焦点事件均为原生事件。若系统焦点在其他应用，脚本会标明使用模拟事件。
 - [ ] 待补验真实 Windows 输入法候选框、跨屏 DPI、多列和表格内拆分、复杂嵌套符号组合、大矩阵与长篇性能。SymPy 使用已生成的原串，Python 运行输出和 Web API 示例对照随对应阶段补验。Vite 提示主包 693.58 kB、按需加载的公式渲染包 837.20 kB 超过警戒值。
+
+## 合并前复验
+
+- [x] 在 e8fedde 使用隔离目录重新执行 go vet ./...、pnpm build、开启 TEST_PYTHON 的 pnpm test、pnpm smoke 与 smoke:p2、smoke:p3、smoke:p4。七项 Node 测试及桌面全流程通过，标题失焦为原生事件，67 个符号、6 种矩阵和两次重开复验通过。保留以上硬件和扩展场景待办。
