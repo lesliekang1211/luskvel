@@ -1,3 +1,4 @@
+import { Views } from "./views";
 import { useEffect, useState } from "react";
 import {
   type Data,
@@ -8,7 +9,6 @@ import {
   uid,
   kinds,
   cell,
-  stats,
 } from "./dataset";
 import { type Model } from "./model";
 import type { Asset } from "./timeline";
@@ -469,42 +469,14 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
                   options={options}
                 />
               )}
-              <div className="ds-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>记录名称</th>
-                      {d.Fields.map((f) => (
-                        <th key={f.ID} title={f.Config}>
-                          {f.Name}　<small>{kinds[f.Kind]}</small>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.Rows.map((r) => (
-                      <tr key={r.ID}>
-                        <td>
-                          <button onClick={() => edit(r)}>{r.Title}</button>
-                        </td>
-                        {d.Fields.map((f) => (
-                          <td key={f.ID}>{format(r, f)}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td>{d.Rows.length} 条记录</td>
-                      {d.Fields.map((f) => (
-                        <td key={f.ID}>
-                          {["number", "formula"].includes(f.Kind) &&
-                            stats(d.Rows, d.Fields, f)}
-                        </td>
-                      ))}
-                    </tr>
-                  </tfoot>
-                </table>
+              <div hidden={!!mode}>
+                <Views
+                  key={d.ID}
+                  data={d}
+                  save={save}
+                  edit={edit}
+                  format={format}
+                />
               </div>
             </>
           )}

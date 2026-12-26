@@ -142,13 +142,77 @@ app.once("browser-window-created", (_, w) => {
         await button("撤销更改");
         await rev(7);
         await shot("records");
+        await button("实验进展");
+        await wait("document.querySelector('.ds-card')");
+        await js(
+          "(()=>{const from=document.querySelector('.ds-card'),to=document.querySelectorAll('[data-lane]')[1],dataTransfer=new DataTransfer();for(const t of ['dragstart','dragover','drop','dragend'])(t==='dragstart'||t==='dragend'?from:to).dispatchEvent(new DragEvent(t,{dataTransfer,bubbles:true,cancelable:true}))})()",
+        );
+        await rev(8);
+        assert.equal(
+          await js(
+            "document.querySelectorAll('[data-lane]')[1].querySelector('strong').textContent",
+          ),
+          "中心条纹",
+        );
+        await click("#theme");
+        await click("#appearance [aria-label=深色]");
+        await shot("board");
+        await button("全部记录");
+        assert.match(
+          await js("document.querySelector('.datasets tbody tr').innerText"),
+          /进行中/,
+        );
+        await button("筛选与视图设置");
+        await select(
+          "[name=sort]",
+          await js(
+            "document.querySelector('[name=sort] option:nth-child(3)').value",
+          ),
+        );
+        await click("[name=desc]");
+        await click(".ds-config .tick:last-child input[name=hidden]");
+        await button("应用设置");
+        await rev(9);
+        assert.match(
+          await js("document.querySelector('.datasets tbody tr').innerText"),
+          /一级亮纹/,
+        );
+        assert(
+          !(await js(
+            "document.querySelector('.datasets table').innerText.includes('文档 ·')",
+          )),
+        );
+        await button("＋ 视图");
+        await type("[name=view]", "中心测量");
+        await button("创建视图");
+        await rev(10);
+        await button("筛选与视图设置");
+        await type("[name=query]", "中心");
+        await button("应用设置");
+        await rev(11);
+        assert.match(
+          await js("document.querySelector('.datasets tfoot').innerText"),
+          /求和 6.*平均 6/,
+        );
+        await button("筛选与视图设置");
+        await button("删除视图并保留记录");
+        await rev(12);
+        assert.equal(
+          await js("document.querySelectorAll('.datasets tbody tr').length"),
+          2,
+        );
+        console.log(
+          "PASS card drag, shared status, descending sort, hidden relation, filtered aggregate and delete view",
+        );
+
         console.log(
           "PASS dataset fields, calculation, aggregate, link removal and undo",
         );
       } else {
-        await rev(7);
+        await rev(12);
+        await button("实验进展");
         assert.match(
-          await js("document.querySelector('.datasets tbody').innerText"),
+          await js("document.querySelector('.ds-board').innerText"),
           /文档 · 光与能量/,
         );
         console.log("PASS reopened record links");
