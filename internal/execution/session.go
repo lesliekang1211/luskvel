@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -45,6 +46,12 @@ func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code strin
 			python = "python"
 		}
 		cmd := exec.Command(python, "-I", "python/adapter/main.py")
+		for _, v := range os.Environ() {
+			key, _, _ := strings.Cut(v, "=")
+			if !strings.HasPrefix(strings.ToUpper(key), "LUSKVEL_") {
+				cmd.Env = append(cmd.Env, v)
+			}
+		}
 		var err error
 		if s.input, err = cmd.StdinPipe(); err != nil {
 			return nil, err

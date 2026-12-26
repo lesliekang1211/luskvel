@@ -60,7 +60,10 @@ func Seal(purpose, password string, data []byte) (Packet, []byte, error) {
 	return p, recovery, nil
 }
 func (p Packet) Restore(password string, recovery []byte) ([]byte, error) {
-	if p.Purpose != Backup || len(p.Salt) != 16 {
+	return p.restore(Backup, password, recovery)
+}
+func (p Packet) restore(purpose, password string, recovery []byte) ([]byte, error) {
+	if p.Purpose != purpose || len(p.Salt) != 16 || (recovery == nil && password == "") || (recovery != nil && len(recovery) != 32) {
 		return nil, errors.New("format")
 	}
 	wrapped, label := p.Recovery, "/recovery"
@@ -77,7 +80,7 @@ func (p Packet) Restore(password string, recovery []byte) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	key, e := kek.Open(nil, nil, wrapped, []byte(Backup+label))
+	key, e := kek.Open(nil, nil, wrapped, []byte(purpose+label))
 	if e != nil {
 		return nil, e
 	}
@@ -85,5 +88,5 @@ func (p Packet) Restore(password string, recovery []byte) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	return content.Open(nil, nil, p.Data, []byte(Backup+"/data"))
+	return content.Open(nil, nil, p.Data, []byte(purpose+"/data"))
 }

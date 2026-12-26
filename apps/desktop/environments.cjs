@@ -89,7 +89,15 @@ module.exports = function environments(win, call) {
               "-r",
               path.resolve("python/requirements.txt"),
             ],
-            { windowsHide: true, timeout: 180000 },
+            {
+              env: Object.fromEntries(
+                Object.entries(process.env).filter(
+                  ([name]) => !/^LUSKVEL_/i.test(name),
+                ),
+              ),
+              windowsHide: true,
+              timeout: 180000,
+            },
           );
         }
         const { stdout } = await exec(
@@ -99,7 +107,15 @@ module.exports = function environments(win, call) {
             "-c",
             "import sys, importlib.util as u; print(sys.version.split()[0]); print(', '.join(x for x in ['jupyter_client','ipykernel'] if not u.find_spec(x)))",
           ],
-          { windowsHide: true, timeout: 10000 },
+          {
+            env: Object.fromEntries(
+              Object.entries(process.env).filter(
+                ([name]) => !/^LUSKVEL_/i.test(name),
+              ),
+            ),
+            windowsHide: true,
+            timeout: 10000,
+          },
         );
         const [version, missing] = stdout.split(/\r?\n/);
         return {

@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/oauth/:op", "destination": "/api/health?p7=oauth/:op" },
+    { "source": "/api/v1/:op", "destination": "/api/health?p7=api/v1/:op" }
+  ]
+}
