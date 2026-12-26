@@ -1,5 +1,7 @@
 import { verifyPrivate } from "./private";
 import {
+  PrivateIndex,
+  sameOrigin,
   unlock,
   device,
   searchIndex,
@@ -14,7 +16,45 @@ declare global {
 function check(ok: unknown) {
   if (!ok) throw Error("verification failed");
 }
+async function verifyHTTPS() {
+  const start = performance.now();
+  const login = await fetch("/api/v1/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(window.fixture),
+  });
+  check(login.ok && !document.cookie);
+  const { csrf } = await login.json();
+  const session = await fetch("/api/v1/session");
+  check(session.ok && (await session.json()).csrf === csrf);
+  const sdk = new PrivateIndex(sameOrigin(csrf));
+  await sdk.unlock({ password: "合成主密码" }, true);
+  const hits = sdk.search("光谱-999-99");
+  check(
+    hits.length === 1 && hits[0].Doc === "999" && hits[0].Block === "999-99",
+  );
+  check(sdk.search("光谱-").length === 100000);
+  const first = Math.round(performance.now() - start);
+  const next = new PrivateIndex(sameOrigin(csrf));
+  check(await next.automatic());
+  check(next.search("光谱-0-0").length === 1);
+  await next.forget();
+  check(
+    await sdk.refresh().then(
+      () => false,
+      (e) => e.message === "request failed 401",
+    ),
+  );
+  check(!(await sdk.automatic()));
+  await sdk.logout();
+  check((await fetch("/api/v1/session")).status === 401);
+  return (
+    "PASS HTTPS login, 1000 docs, 100000 blocks, trust, forget and logout, initial ms " +
+    first
+  );
+}
 async function verify() {
+  if (location.protocol === "https:") return verifyHTTPS();
   await verifyPrivate(location.hash === "#reload");
   const { packet, testRecovery, plainBytes } = window.fixture;
   const term = "唯一短语损失函数";

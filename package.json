@@ -12,7 +12,7 @@
     "smoke:p3": "node tests/p3-run.cjs",
     "smoke:p6": "node tests/p6-run.cjs",
     "smoke:p5": "node tests/p5-run.cjs",
-    "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
+    "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk && go test -v -count=1 ./tests/indexfixture -args -browser"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

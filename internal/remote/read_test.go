@@ -93,4 +93,8 @@ func TestPrivateIndex(t *testing.T) {
 	if len(empty.Items) != 0 {
 		t.Fatal("stale index")
 	}
+	post("trust", map[string]string{"Op": "trust"}, &query.Trust, 200)
+	post("read", query, nil, 200)
+	post("revoke", nil, nil, 200)
+	post("read", query, nil, 401)
 }

@@ -187,6 +187,7 @@ func (s Server) Session(ctx context.Context, session, csrf, action string) error
 			o.Access = ""
 			o.Refresh = ""
 			o.Code = ""
+			o.Trusted = nil
 			o.Epoch++
 		default:
 			return ErrInvalid

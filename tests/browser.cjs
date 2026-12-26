@@ -3,6 +3,20 @@ const fs = require("node:fs"),
   path = require("node:path");
 const dir = path.resolve("examples/web-sdk/dist");
 app.setPath("userData", process.argv[2]);
+const live = process.argv[3] === "live";
+const origin = process.env.LUSKVEL_TEST_ORIGIN;
+if (live) {
+  if (!/^https:\/\/127\.0\.0\.1:\d+$/.test(origin))
+    throw Error("loopback only");
+  app.on("certificate-error", (event, contents, url, error, cert, callback) => {
+    event.preventDefault();
+    const leaf = new (require("node:crypto").X509Certificate)(cert.data);
+    callback(
+      new URL(url).origin === origin &&
+        leaf.raw.toString("base64") === process.env.LUSKVEL_TEST_LEAF,
+    );
+  });
+}
 app.commandLine.appendSwitch("enable-precise-memory-info");
 app
   .whenReady()
@@ -28,7 +42,8 @@ app
           nodeIntegration: false,
         },
       });
-      await w.loadFile(path.join(dir, "index.html"), { hash });
+      if (live) await w.loadURL(origin);
+      else await w.loadFile(path.join(dir, "index.html"), { hash });
       let status;
       for (let i = 0; i < 200; i++) {
         status = await w.webContents.executeJavaScript(
@@ -41,7 +56,11 @@ app
       w.destroy();
       if (
         !status.startsWith(
-          hash ? "PASS trusted reload and forget" : "PASS unlock",
+          live
+            ? "PASS HTTPS"
+            : hash
+              ? "PASS trusted reload and forget"
+              : "PASS unlock",
         )
       )
         throw Error("browser validation");

@@ -2,13 +2,14 @@ const fs = require("node:fs");
 const exe = fs.existsSync("bin/electron/electron.exe")
   ? "bin/electron/electron.exe"
   : require("electron");
-const sdk = process.argv.includes("--sdk");
+const live = process.argv.includes("--sdk-live");
+const sdk = live || process.argv.includes("--sdk");
 const profile = sdk
   ? fs.mkdtempSync(
       require("node:path").join(require("node:os").tmpdir(), "luskvel-sdk-"),
     )
   : "";
-for (const phase of sdk ? ["init", "reload"] : ["desktop"]) {
+for (const phase of live ? ["live"] : sdk ? ["init", "reload"] : ["desktop"]) {
   const result = require("node:child_process").spawnSync(
     exe,
     sdk
