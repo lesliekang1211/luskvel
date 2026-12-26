@@ -1,5 +1,20 @@
 # Luskvel · Windows 离线开发版
 
+P6 增加独立功能页、数据集合、共享看板和 Mermaid。[操作截图、实测与待办](docs/p6-evidence.md)
+
+- 从左侧工具轨切换文档、搜索、整理、层级、集合、历史和备份。Esc 返回文档。集合编辑请先保存或取消，退出应用前请确认表单已保存。
+- 新建集合后，点击记录名称编辑详情。数字公式可写作 `([读数] + 1) * 2`。在“实验进展”拖动卡片或直接修改状态。视图可独立筛选、分组、排序、隐藏列。公开预览仅在本机显示本次勾选的行和列。
+- 在正文的段落格式中选择 Mermaid，输入 `flowchart LR; A[光源] --> B[双缝] --> C[探测器]`。源码随正文保存，预览可另存为 PNG，禁止外部资源与回调。
+- `pnpm smoke:p6` 使用临时用户目录验证视图、集合、快照与图表。可指定 LUSKVEL_P6_SHOTS 输出截图。
+
+P5 提供文档级 Python 会话、批量复核和持久化输出。[操作截图、实测与待办](docs/p5-evidence.md)
+
+- 顶部终端图标可选择本文档或全局解释器、检查依赖、重启会话。自动查找 PATH、当前虚拟环境、项目 venv 和 Conda 环境列表，也可以手选可信 python.exe。设置仅保存在本机。
+- 运行前请核对来源、代码和解释器。Python 以当前用户权限执行，可以读写本机文件。安装内核依赖需单独确认。打开笔记、查看历史、还原备份不会执行笔记中的代码。
+- Ctrl+Enter 在原位运行，Shift+Enter 运行后跳到下一代码块，Alt+Enter 运行后在下方插入代码块。可运行至当前块或运行全部。直接嵌入的代码在当前文档会话执行，默认不参加批量运行。
+- 历史默认保留最近 5 次，以及收藏和最近一次成功。清空展示不会删除记录。不同文档不共享变量，重启会话或应用后内存变量失效。计算中关闭标签可选择留在后台或中断。移动代码时，已开始的结果仍归原执行文档和位置。
+- P5 升级工作空间格式至 4。升级前保留副本。请勿用旧版修改升级后的库。当前结果记录上限约 2.4 MB 或 2,000 项，超限提示不完整。
+
 P4 支持行内和独立 LaTeX 公式。[公式操作与测试截图](docs/p4-evidence.md)
 
 - 在正文输入 `$a+b$`，或在空段落输入 `$$` 新建独立公式。双击公式进入可视化编辑，也可切换到 LaTeX 源码。点“转独立公式”前先确认行内修改。
@@ -47,6 +62,8 @@ pnpm start
 
 生成查询已入库。修改 SQL 后用 sqlc 1.30.0 执行 `sqlc generate`。Python 为可选功能，使用 PATH 上的 python 或设置 `LUSKVEL_PYTHON` 为解释器绝对路径。测试环境需有 python/requirements.txt 中的依赖和 psutil，应用不会自动安装。
 
+`pnpm smoke:p5` 始终使用真实 Python，需要能使用 venv、pandas、Matplotlib、matplotlib-inline、Pillow、SymPy 和 tqdm。测试仅操作临时用户目录与合成数据，包含一次主动退出测试内核的故障场景。可设置 `LUSKVEL_P5_SHOTS` 将回归截图另存到指定目录。
+
 ```powershell
 go mod verify
 go vet ./...
@@ -56,6 +73,7 @@ pnpm smoke
 pnpm smoke:p2
 pnpm smoke:p3
 pnpm smoke:p4
+pnpm smoke:p5
 python -X utf8 tests/adapter.py
 pnpm sdk
 go test -count=1 -v ./internal/storage

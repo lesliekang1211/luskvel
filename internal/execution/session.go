@@ -2,20 +2,25 @@ package execution
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"luskvel/internal/transport"
 	"os"
 	"os/exec"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
 type Session struct {
-	cmd    *exec.Cmd
-	input  io.WriteCloser
-	output io.Reader
-	seq    int
+	Python, Token string
+	Ordinal       int
+	Lost          atomic.Bool
+	cmd           *exec.Cmd
+	input         io.WriteCloser
+	output        io.Reader
+	seq           int
 }
 
 func (s *Session) Close() {
@@ -29,43 +34,81 @@ func (s *Session) Close() {
 	timer.Stop()
 	s.cmd = nil
 }
-func (s *Session) Run(ctx context.Context, code string) (string, error) {
+
+func (s *Session) Run(ctx context.Context, interrupt <-chan struct{}, code string, progress func(string)) (json.RawMessage, error) {
 	if s.cmd == nil {
-		python := os.Getenv("LUSKVEL_PYTHON")
+		python := s.Python
+		if python == "" {
+			python = os.Getenv("LUSKVEL_PYTHON")
+		}
 		if python == "" {
 			python = "python"
 		}
 		cmd := exec.Command(python, "-I", "python/adapter/main.py")
-		var e error
-		s.input, e = cmd.StdinPipe()
-		if e != nil {
-			return "", e
+		var err error
+		if s.input, err = cmd.StdinPipe(); err != nil {
+			return nil, err
 		}
-		s.output, e = cmd.StdoutPipe()
-		if e != nil {
-			return "", e
+		if s.output, err = cmd.StdoutPipe(); err != nil {
+			s.input.Close()
+			return nil, err
 		}
-		if e = cmd.Start(); e != nil {
-			return "", e
+		if err = cmd.Start(); err != nil {
+			s.input.Close()
+			return nil, err
 		}
 		s.cmd = cmd
 	}
-	input := s.input
-	stop := context.AfterFunc(ctx, func() { input.Close() })
-	defer stop()
 	s.seq++
 	id := strconv.Itoa(s.seq)
-	req := map[string]any{"jsonrpc": "2.0", "id": id, "method": "kernel.execute", "params": map[string]string{"code": code}}
-	var res struct{ ID, Result string }
-	cmd := s.cmd
-	timer := time.AfterFunc(26*time.Second, func() { cmd.Process.Kill() })
-	defer timer.Stop()
-	if transport.Write(s.input, req) != nil || transport.Read(s.output, &res) != nil || res.ID != id {
+	input := s.input
+	if transport.Write(input, map[string]any{"jsonrpc": "2.0", "id": id, "method": "kernel.execute", "params": map[string]any{"code": code, "rich": progress != nil}}) != nil {
 		s.Close()
-		return "", errors.New("python unavailable")
+		return nil, errors.New("adapter disconnected")
 	}
-	if res.Result == "执行超时，请重启会话" || res.Result == "会话异常，请重启会话" {
+	// Keep the control pipe writable while the foreground reader waits for IOPub.
+	done, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-done:
+			return
+		case <-ctx.Done():
+			input.Close()
+			return
+		case <-interrupt:
+			transport.Write(input, map[string]string{"jsonrpc": "2.0", "id": "interrupt", "method": "kernel.interrupt"})
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			input.Close()
+		case <-time.After(5 * time.Second):
+			input.Close()
+		}
+	}()
+	var res struct {
+		ID     string
+		Result json.RawMessage
+	}
+	var err error
+	for {
+		err = transport.Read(s.output, &res)
+		if progress != nil && res.ID == "event-"+id {
+			var text string
+			if json.Unmarshal(res.Result, &text) == nil {
+				progress(text)
+			}
+		}
+		if err != nil || res.ID == id {
+			break
+		}
+	}
+	close(done)
+	<-stopped
+	if err != nil {
 		s.Close()
+		return nil, errors.New("adapter lost")
 	}
 	return res.Result, nil
 }

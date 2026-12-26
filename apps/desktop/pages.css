@@ -1,0 +1,66 @@
+.page-host {
+  background: var(--panel);
+  width: clamp(300px, 31vw, 460px);
+  border-right: 1px solid var(--line);
+  flex: none;
+  overflow: auto;
+  outline: none;
+}
+.page-host[data-page="tree"],
+.page-host:not([data-page="tree"]) + .sidebar,
+.zen .page-host {
+  display: none;
+}
+.page-host .journal {
+  width: 100%;
+  max-height: none;
+  padding: 0 14px 14px;
+}
+.page-host .journal > .jrow:first-child {
+  position: sticky;
+  top: 0;
+  padding: 10px 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+.page-host .inspector {
+  position: static;
+  display: block;
+  width: 100%;
+  border: none;
+  box-shadow: none;
+}
+.page-host :is(input, select, button, .hit > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+.page-host .jrow input:not([type="checkbox"]) {
+  background: var(--surface);
+  flex-basis: 126px;
+}
+.page-host .hits {
+  max-height: none;
+}
+.page-host .jrow button {
+  white-space: normal;
+}
+.rail {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rail button {
+  flex-shrink: 0;
+}
+@media (max-width: 700px) {
+  .page-host:not([data-page="tree"]) {
+    flex: 1;
+  }
+  .page-host:not([data-page="tree"]) ~ main {
+    display: none;
+  }
+}
+
+.page-host .backups select[aria-label="加密方式"] {
+  flex: 0 0 108px;
+}

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from "react";
+import { usePage } from "./pages";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Block, Model } from "./model";
 import { Action } from "./ui";
@@ -175,7 +176,7 @@ export function BlockActions({ m, b }: { m: Model; b: Block }) {
   );
 }
 export function Timeline({ m }: { m: Model }) {
-  const [open, set] = useState(false);
+  const { open, show, close } = usePage("timeline");
   useEffect(() => {
     function tick() {
       window.notes
@@ -192,11 +193,11 @@ export function Timeline({ m }: { m: Model }) {
         icon="clock"
         label="历史与回收站"
         id="timeline"
+        aria-pressed={!!open}
         size={18}
-        onClick={() => void m.structure(async () => set(true))}
+        onClick={() => void m.structure(async () => show())}
       />
-      {open &&
-        createPortal(<Panel m={m} close={() => set(false)} />, document.body)}
+      {open && createPortal(<Panel key={m.doc.id} m={m} close={close} />, open)}
     </>
   );
 }
@@ -215,7 +216,7 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
       block?: string;
     }>(),
     [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
+
   const id = m.doc.id;
   async function refresh() {
     const info = await window.notes.journal({
@@ -225,9 +226,7 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
     update(info);
     limit(info.Days);
   }
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  useEffect(() => {}, []);
   useEffect(() => {
     void refresh().catch(() => warn("历史读取失败"));
   }, [tab]);
@@ -305,10 +304,9 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
     });
   }
   return (
-    <dialog
+    <section
       className="journal"
-      ref={ref}
-      onClose={close}
+
       aria-label="历史与回收站"
     >
       <div className="jrow">
@@ -567,7 +565,7 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
           )}
         </>
       )}
-    </dialog>
+    </section>
   );
 }
 function IconTime({ time }: { time: number }) {

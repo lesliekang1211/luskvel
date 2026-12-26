@@ -1,0 +1,223 @@
+.page-host[data-page="datasets"] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+.page-host[data-page="datasets"] ~ main {
+  display: none;
+}
+.datasets {
+  display: flex;
+  height: 100%;
+  color: var(--fg);
+}
+.datasets aside {
+  flex: 0 0 var(--sidebar-width);
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px;
+}
+.datasets aside button[aria-current] {
+  justify-content: flex-start;
+  width: 100%;
+  margin-bottom: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.datasets aside button[aria-current="true"] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.datasets small,
+.ds-create p,
+.datasets tfoot {
+  color: var(--muted);
+  font-size: 12px;
+}
+.datasets [role="alert"] {
+  color: var(--danger);
+}
+.datasets fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.ds-content {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px clamp(16px, 3vw, 48px);
+}
+.ds-line,
+.ds-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ds-line h1,
+.ds-create h1 {
+  margin: 0;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.ds-create {
+  max-width: 440px;
+  margin: 12vh auto;
+}
+.datasets label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 150px;
+  margin: 6px 0;
+}
+.datasets :is(input, select, textarea, output) {
+  background: var(--paper);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.datasets .ds-primary {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.datasets .ds-primary:hover:enabled {
+  background: var(--selected);
+  color: var(--accent);
+}
+.ds-form {
+  align-items: end;
+}
+.ds-details,
+.datasets fieldset > form.ds-form {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+}
+.ds-details :is(.ds-line, .ds-form) {
+  margin-bottom: 4px;
+}
+.ds-scroll {
+  overflow: auto;
+  min-width: 0;
+}
+.datasets table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.datasets :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  min-width: 128px;
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+.datasets th,
+.datasets tfoot {
+  background: var(--panel);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.datasets td button {
+  color: var(--accent);
+  padding: 0;
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 940px) {
+  .datasets aside {
+    flex-basis: 168px;
+  }
+  .ds-content {
+    padding: 12px;
+  }
+}
+
+.ds-config,
+.ds-board section {
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 8px 12px;
+}
+.ds-config {
+  margin-bottom: 12px;
+}
+.datasets label.tick {
+  display: flex;
+  align-items: center;
+  flex: none;
+  accent-color: var(--accent);
+}
+.ds-board {
+  display: flex;
+  gap: 12px;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+.ds-board section {
+  flex: 1 0 210px;
+  min-height: 280px;
+  max-width: 360px;
+  border: 1px solid var(--line);
+}
+.ds-board section.drop {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.ds-board h3 {
+  font-size: 14px;
+  margin: 6px 0 14px;
+}
+.ds-board h3 small {
+  margin-left: 6px;
+}
+.datasets .ds-card {
+  display: grid;
+  width: 100%;
+  padding: 12px;
+  gap: 6px;
+  cursor: grab;
+  margin-bottom: 10px;
+  background: var(--paper);
+  text-align: left;
+  justify-content: stretch;
+  border: 1px solid var(--line);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ds-card span small {
+  display: inline-block;
+  min-width: 56px;
+}
+.ds-card strong {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.view-tabs {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.view-tabs button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.datasets:has([data-snapshot]) aside,
+.ds-content fieldset:has([data-snapshot]) > .ds-line,
+.ds-content:has([data-snapshot]) .view-tabs {
+  display: none;
+}

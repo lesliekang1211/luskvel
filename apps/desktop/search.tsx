@@ -1,3 +1,4 @@
+import { usePage } from "./pages";
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { TextSelection } from "@tiptap/pm/state";
@@ -107,6 +108,7 @@ export async function locate(m: Model, id: string, block: string, h?: Hit) {
         const input = block
           ? el.querySelector("textarea")
           : (el as HTMLInputElement);
+        input?.setSelectionRange(h.Start, h.End);
         input?.focus();
         input?.setSelectionRange(h.Start, h.End);
       }
@@ -151,9 +153,13 @@ function replace(m: Model, hits: Hit[], replacement: string) {
   jobs.forEach((f) => f());
 }
 export function SearchButton({ m }: { m: Model }) {
-  const [open, set] = useState<"doc" | "all">();
+  const { open, show, close } = usePage("search");
+  const [local, set] = useState(false);
   function start(local: boolean) {
-    void m.structure(async () => set(local ? "doc" : "all"));
+    void m.structure(async () => {
+      set(local);
+      show();
+    });
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -169,11 +175,12 @@ export function SearchButton({ m }: { m: Model }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [m]);
+  }, [m, show]);
   return (
     <>
       <Action
         id="search"
+        aria-pressed={!!open}
         icon="search"
         label="全文搜索 · Ctrl+Shift+F"
         size={19}
@@ -181,8 +188,8 @@ export function SearchButton({ m }: { m: Model }) {
       />
       {open &&
         createPortal(
-          <Panel m={m} local={open === "doc"} close={() => set(undefined)} />,
-          document.body,
+          <Panel m={m} key={String(local)} local={local} close={close} />,
+          open,
         )}
     </>
   );
@@ -208,10 +215,9 @@ function Panel({
     [message, say] = useState(""),
     [links, back] = useState<Edge[]>(),
     [tag, choose] = useState("");
-  const ref = useRef<HTMLDialogElement>(null);
+
   const seq = useRef(0);
   useEffect(() => {
-    ref.current?.showModal();
     return () => {
       seq.current++;
       void window.notes.cancelSearch();
@@ -279,12 +285,7 @@ function Panel({
   const editable =
     data?.Hits.filter((h) => h.Doc === m.doc.id && h.Kind !== "file") ?? [];
   return (
-    <dialog
-      className="journal results"
-      aria-label="检索与替换"
-      ref={ref}
-      onClose={close}
-    >
+    <section className="journal results" aria-label="检索与替换">
       <div className="jrow">
         <strong>检索与替换</strong>
         <button
@@ -455,6 +456,6 @@ function Panel({
               </div>
             ))}
       </div>
-    </dialog>
+    </section>
   );
 }

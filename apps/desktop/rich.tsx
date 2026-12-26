@@ -1,3 +1,4 @@
+import { Diagrams } from "./diagrams";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -49,6 +50,13 @@ const extra = tableNodes({
 const para = base.spec.nodes.get("paragraph")!;
 const schema = new Schema({
   nodes: base.spec.nodes
+    .update("codeBlock", {
+      ...base.spec.nodes.get("codeBlock")!,
+      toDOM: (node) =>
+        node.attrs.language === "mermaid"
+          ? ["pre", { class: "mermaid-source" }, 0]
+          : base.spec.nodes.get("codeBlock")!.toDOM!(node),
+    })
     .update("paragraph", {
       ...para,
       attrs: { align: { default: "left" } },
@@ -144,6 +152,7 @@ const commands: Record<string, Command> = {
   引用: wrapIn(n.blockquote),
   取消嵌套: lift,
   代码段: setBlockType(n.codeBlock),
+  Mermaid: setBlockType(n.codeBlock, { language: "mermaid" }),
   分割线: insert(() => n.horizontalRule.create()),
   双栏: insert(columns),
   表格: insert(table),
@@ -525,6 +534,7 @@ export function Rich({
       <div className="panes">
         <div ref={ref} />
       </div>
+      {enabled && b.rich?.includes('"mermaid"') && <Diagrams source={b.rich} />}
       {draft && (
         <div className="inline-draft">
           <FormulaEditor
@@ -660,6 +670,7 @@ export function Tools({ m }: { m: Model }) {
                 "H6",
                 "引用",
                 "代码段",
+                "Mermaid",
                 "分割线",
                 "双栏",
               ].map((k) => (

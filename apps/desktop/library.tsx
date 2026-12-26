@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { usePage } from "./pages";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Model, Block } from "./model";
 import { Action } from "./ui";
@@ -51,7 +52,7 @@ function visibleBlock() {
   };
 }
 export function Library({ m }: { m: Model }) {
-  const [open, set] = useState(false);
+  const { open, show, close } = usePage("library");
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!e.altKey || e.isComposing || document.querySelector("dialog[open]"))
@@ -68,13 +69,13 @@ export function Library({ m }: { m: Model }) {
     <>
       <Action
         id="library"
+        aria-pressed={!!open}
         icon="star"
         label="收藏、标签与日记"
         size={19}
-        onClick={() => void m.structure(async () => set(true))}
+        onClick={() => void m.structure(async () => show())}
       />
-      {open &&
-        createPortal(<Panel m={m} close={() => set(false)} />, document.body)}
+      {open && createPortal(<Panel m={m} close={close} />, open)}
     </>
   );
 }
@@ -94,7 +95,6 @@ const sections = {
 };
 type Kind = keyof typeof sections;
 function Panel({ m, close }: { m: Model; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [items, list] = useState<Item[]>([]),
     [tab, show] = useState<Kind>("star"),
     [label, input] = useState(""),
@@ -114,7 +114,6 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
     list((await window.notes.library("list")).Items);
   }
   useEffect(() => {
-    ref.current?.showModal();
     void refresh().catch(() => warn("读取失败"));
   }, []);
   async function act(op: string, args: Partial<Item>) {
@@ -169,12 +168,7 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
         x.Label.startsWith(path + "/")),
   );
   return (
-    <dialog
-      ref={ref}
-      className="journal results collection"
-      aria-label="整理与导航"
-      onClose={close}
-    >
+    <section className="journal results collection" aria-label="整理与导航">
       <div className="jrow">
         <strong>整理与导航</strong>
         <Action label="关闭整理" className="end" icon="x" onClick={close} />
@@ -368,6 +362,6 @@ function Panel({ m, close }: { m: Model; close: () => void }) {
           {!rows.length && <p>暂无{sections[tab]}记录</p>}
         </div>
       </fieldset>
-    </dialog>
+    </section>
   );
 }

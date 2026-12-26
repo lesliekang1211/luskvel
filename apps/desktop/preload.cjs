@@ -16,6 +16,8 @@ async function invoke(method, params) {
   return value;
 }
 contextBridge.exposeInMainWorld("notes", {
+  dataset: (op, dataset, version) =>
+    invoke("dataset", { op, dataset, version }),
   library: (op, item = {}) => invoke("library", { op, item }),
   initialTheme: process.argv
     .find((arg) => arg.startsWith("--restored-theme="))
@@ -40,7 +42,23 @@ contextBridge.exposeInMainWorld("notes", {
   save: (n) => invoke("doc.apply", n),
   moveDoc: (m) => invoke("doc.move", m),
   moveBlock: (m) => invoke("block.move", m),
-  run: (id, code) => invoke("run.start", { id, code }),
+  run: (id, code, block, slot) =>
+    invoke("run.start", { id, code, block, slot }),
+  control: (id, op, slot) => invoke("run.control", { id, op, slot }),
+  runs: (id, slot, op = "list", key, position) =>
+    invoke("run.history", { id, slot, op, key, position }),
+  result: (id, slot, key) => invoke("run.read", { id, slot, key }),
+  exportResult: (id, slot, key) => invoke("run.export", { id, slot, key }),
+  onRun(fn) {
+    const handle = (_, event) => fn(event);
+    ipcRenderer.on("run.event", handle);
+    return () => ipcRenderer.removeListener("run.event", handle);
+  },
+  environment: (id, op = "list", index, global) =>
+    invoke("env.settings", { id, op, index, global }),
+  session: (id) => invoke("session.status", { id }),
+  interrupt: (id) => invoke("run.interrupt", { id }),
+  restart: (id) => invoke("session.restart", { id }),
   onDrain: (fn, resume) => {
     const drain = async (_, token) => {
       let ok = false;

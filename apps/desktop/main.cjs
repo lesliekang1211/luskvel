@@ -42,11 +42,12 @@ const block = z.object({
 const note = entry.extend({ blocks: z.array(block).max(10000) });
 const move = z.object({ id, rev, target: parent, position: rev });
 const change = z.object({ seq: rev, ids: z.array(id) });
-let child, call, w;
-let runs = 0;
+let child, call, w, environments;
+let jobs;
 async function shutdown(mode) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const done = once(child, "exit");
+  await jobs.shutdown(mode);
   await call("system.shutdown", { target: mode });
   const [code] = await done;
   if (code !== 0) throw Error("kernel exit");
@@ -66,10 +67,17 @@ async function start() {
     [path.join(app.getPath("userData"), "workspace")],
     { windowsHide: true },
   );
-  call = connect(child, (event) => {
-    if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
-      w.webContents.send("doc.changed", change.parse(event));
-  });
+  call = connect(
+    child,
+    (event) => {
+      if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
+        w.webContents.send("doc.changed", change.parse(event));
+    },
+    (event) => {
+      if (w && !w.isDestroyed() && trusted(w.webContents.mainFrame))
+        w.webContents.send("run.event", event);
+    },
+  );
   const info = await call("system.hello", hello);
   if (
     info.major !== hello.major ||
@@ -84,6 +92,22 @@ function handle(method, input, output) {
       throw Error("origin");
     try {
       const params = input.parse(value);
+      if (method === "run.export") {
+        const content = await call("run.read", params);
+        const picked = await dialog.showSaveDialog(w, {
+          title: "另存运行输出",
+          defaultPath: "output.txt",
+        });
+        if (picked.canceled) return { value: false };
+        await fs.promises.writeFile(
+          picked.filePath,
+          content.Outputs.map((x) => x.Text).join("\n"),
+          { flag: "wx" },
+        );
+        return { value: true };
+      }
+      if (method === "env.settings")
+        return { value: await environments.settings(params) };
       if (method === "media.read" || method === "media.paste") {
         const stage = await fs.promises.mkdtemp(
           path.join(app.getPath("userData"), "media-"),
@@ -124,22 +148,11 @@ function handle(method, input, output) {
         if (picked.canceled) return { value: false };
         params.path = importing ? picked.filePaths[0] : picked.filePath;
       }
-      if (method === "run.start") {
-        const result = await dialog.showMessageBox(w, {
-          message: "代码将以当前用户权限运行，可读写本机文件。仅运行可信代码。",
-          detail: params.code,
-          buttons: ["取消", "运行"],
-          cancelId: 0,
-          defaultId: 0,
-        });
-        if (!result.response) return { value: "已取消" };
-      }
-      if (method === "run.start") runs++;
-      try {
-        return { value: output.parse(await call(method, params)) };
-      } finally {
-        if (method === "run.start") runs--;
-      }
+      if (method === "run.start")
+        return { value: await jobs.launch({ ...params, op: "single" }) };
+      if (method === "run.control") return { value: await jobs.action(params) };
+      if (method === "doc.open") jobs.reopen(params.id);
+      return { value: output.parse(await call(method, params)) };
     } catch (err) {
       return {
         error: err.code ?? (err instanceof z.ZodError ? -32602 : -32004),
@@ -244,6 +257,7 @@ else
         }),
       );
       handle("search.cancel", z.object({}), z.literal(true));
+      require("./dataset.cjs")(handle);
       handle("doc.read", z.object({ id }), note);
       handle(
         "library",
@@ -398,11 +412,74 @@ else
           .extend({ target: id, targetRev: rev, block: id }),
         z.literal(true),
       );
-      handle("run.start", z.object({ id, code: text }), text);
+      environments = require("./environments.cjs")(w, (method, p) =>
+        call(method, p),
+      );
+      handle(
+        "env.settings",
+        z.object({
+          id,
+          op: z.enum(["list", "pick", "select", "inherit", "check", "install"]),
+          index: rev.optional(),
+          global: z.boolean().optional(),
+        }),
+        z.unknown(),
+      );
+      handle(
+        "session.status",
+        z.object({ id }),
+        z.object({
+          active: z.boolean(),
+          running: z.boolean(),
+          token: z.string(),
+        }),
+      );
+      for (const method of ["run.interrupt", "session.restart"])
+        handle(method, z.object({ id }), z.boolean());
+      jobs = require("./jobs.cjs")(
+        w,
+        (method, p) => call(method, p),
+        environments,
+      );
+      handle(
+        "run.control",
+        z.object({
+          id,
+          op: z.enum([
+            "enabled",
+            "paste",
+            "include",
+            "all",
+            "through",
+            "close",
+            "release",
+            "stop",
+          ]),
+          slot: id.optional(),
+        }),
+        z.unknown(),
+      );
+      const placement = z.object({ id, slot: id });
+      handle(
+        "run.history",
+        placement.extend({
+          op: z.enum(["list", "star", "delete", "keep", "clear"]),
+          key: id.optional(),
+          position: rev.optional(),
+        }),
+        z.unknown(),
+      );
+      for (const name of ["run.read", "run.export"])
+        handle(name, placement.extend({ key: id }), z.unknown());
+      handle(
+        "run.start",
+        z.object({ id, code: text, block: id, slot: id }),
+        text,
+      );
       const lifecycle = require("./lifecycle.cjs")(w, {
         trusted,
         shutdown,
-        running: () => runs > 0,
+        running: jobs.busy,
         smoke,
       });
       await w.loadFile(file);

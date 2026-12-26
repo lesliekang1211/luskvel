@@ -15,6 +15,7 @@ type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
     notes: {
+      dataset: import("./dataset").DatasetAPI;
       library: (
         op: string,
         item?: Partial<import("./library").Item>,
@@ -56,7 +57,61 @@ declare global {
         moveBlock(
           m: Move & { block: string; targetRev: number },
         ): Promise<boolean>;
-        run(id: string, code: string): Promise<string>;
+        run(
+          id: string,
+          code: string,
+          block: string,
+          slot: string,
+        ): Promise<string>;
+        control(
+          id: string,
+          op: string,
+          slot?: string,
+        ): Promise<string | boolean>;
+        runs: (
+          id: string,
+          slot: string,
+          op?: string,
+          key?: string,
+          position?: number,
+        ) => Promise<import("./python").RunList>;
+        result: (
+          id: string,
+          slot: string,
+          key: string,
+        ) => Promise<import("./python").Payload>;
+        exportResult: (
+          id: string,
+          slot: string,
+          key: string,
+        ) => Promise<boolean>;
+        onRun: (
+          fn: (event: {
+            id: string;
+            slot: string;
+            run: string;
+            text?: string;
+            done?: boolean;
+          }) => void,
+        ) => () => void;
+        environment(
+          id: string,
+          op?: string,
+          index?: number,
+          global?: boolean,
+        ): Promise<{
+          path: string;
+          custom: boolean;
+          options: string[];
+          available: boolean;
+          missing?: boolean;
+          message?: string;
+        }>;
+        session(
+          id: string,
+        ): Promise<{ active: boolean; running: boolean; token: string }>;
+        interrupt(id: string): Promise<boolean>;
+        restart(id: string): Promise<boolean>;
         subscribe(
           fn: (event: { ids: string[]; seq: number }) => void,
         ): () => void;

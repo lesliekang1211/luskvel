@@ -1,0 +1,34 @@
+.diagram-frame {
+  position: fixed;
+  inset: 0 auto auto -4000px;
+  width: 1024px;
+  height: 720px;
+  pointer-events: none;
+  visibility: hidden;
+  border: 0;
+}
+.mermaid-output {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--cell);
+  font-size: 13px;
+  padding: 10px 14px;
+  margin: 6px 0;
+}
+.mermaid-output .ds-line {
+  margin-bottom: 6px;
+}
+.mermaid-output a {
+  color: var(--accent);
+}
+.mermaid-output [role="alert"] {
+  color: var(--danger);
+}
+.mermaid-output img {
+  display: block;
+  max-width: 100%;
+  width: min(100%, 500px);
+  height: auto;
+  margin: 0 auto;
+  border-radius: 4px;
+}

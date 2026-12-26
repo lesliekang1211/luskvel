@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
@@ -19,6 +20,7 @@ import (
 )
 
 type Store struct {
+	runAssets sync.Mutex
 	index     searchCache
 	db, guard *sql.DB
 	root      string
@@ -133,6 +135,9 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 		}
 	}
 	if _, e = provider.Up(ctx); e != nil {
+		return nil, e
+	}
+	if _, e = s.db.ExecContext(ctx, "UPDATE runs SET state='lost' WHERE state='running'"); e != nil {
 		return nil, e
 	}
 	if e = s.initialize(ctx, prototype); e != nil {

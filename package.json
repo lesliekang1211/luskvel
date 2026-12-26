@@ -10,10 +10,14 @@
     "smoke:p2": "node tests/p2-run.cjs",
     "smoke:p4": "node tests/p4-run.cjs",
     "smoke:p3": "node tests/p3-run.cjs",
+    "smoke:p6": "node tests/p6-run.cjs",
+    "smoke:p5": "node tests/p5-run.cjs",
     "sdk": "go build -o bin/fixture.exe ./tests/indexfixture && tsc && vite build examples/web-sdk --base=./ && node scripts/desktop.cjs --sdk"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.13.1",
     "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/state": "^6.7.6",
@@ -23,6 +27,7 @@
     "@tiptap/starter-kit": "3",
     "dompurify": "^3.5.2",
     "mathlive": "^0.111.4",
+    "mermaid": "^11.17.2",
     "react": "19",
     "react-dom": "19",
     "zod": "4"

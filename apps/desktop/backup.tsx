@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { usePage } from "./pages";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Model } from "./model";
 import { Action } from "./ui";
@@ -49,7 +50,7 @@ function theme() {
   );
 }
 export function Backups({ m }: { m: Model }) {
-  const [open, set] = useState(false);
+  const { open, show, close } = usePage("backup");
   useEffect(() => {
     async function tick() {
       try {
@@ -68,15 +69,15 @@ export function Backups({ m }: { m: Model }) {
         icon="archive"
         label="备份与迁移"
         id="backup"
+        aria-pressed={!!open}
         size={18}
-        onClick={() => void m.structure(async () => set(true))}
+        onClick={() => void m.structure(async () => show())}
       />
-      {open && createPortal(<Panel close={() => set(false)} />, document.body)}
+      {open && createPortal(<Panel close={close} />, open)}
     </>
   );
 }
 function Panel({ close }: { close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [report, set] = useState<Report>({}),
     [policy, change] = useState<Policy>(),
     [tab, switchTab] = useState(0),
@@ -157,7 +158,6 @@ function Panel({ close }: { close: () => void }) {
     }
   }
   useEffect(() => {
-    ref.current?.showModal();
     void run("status");
   }, []);
   const fields = (
@@ -194,14 +194,11 @@ function Panel({ close }: { close: () => void }) {
     </div>
   );
   return (
-    <dialog
+    <section
       aria-label="备份与迁移"
       className="journal backups"
-      ref={ref}
-      onCancel={(e) => {
-        if (busy || key) e.preventDefault();
-      }}
-      onClose={close}
+
+      data-guarded={busy || !!key}
     >
       <div className="jrow">
         <strong>备份与迁移</strong>
@@ -361,6 +358,6 @@ function Panel({ close }: { close: () => void }) {
       )}
       {error && <p role="alert">{error}</p>}
       <div role="status">{busy ? "处理中…" : message}</div>
-    </dialog>
+    </section>
   );
 }

@@ -6,7 +6,7 @@ function frame(msg) {
   head.writeUInt32BE(body.length);
   return Buffer.concat([head, body]);
 }
-function connect(child, notify = () => {}) {
+function connect(child, notify = () => {}, progress = () => {}) {
   let buf = Buffer.alloc(0),
     seq = 0,
     closed = false;
@@ -43,6 +43,10 @@ function connect(child, notify = () => {}) {
             notify(msg.params);
             continue;
           }
+          if (msg.method === "run.event" && msg.id === undefined) {
+            progress(msg.params);
+            continue;
+          }
           const item = pending.get(msg.id);
           if (!item) continue;
           pending.delete(msg.id);
@@ -62,10 +66,12 @@ function connect(child, notify = () => {}) {
         return reject(Error("kernel unavailable"));
       const id = String(++seq);
       const body = frame({ jsonrpc: "2.0", method, id, params });
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(Error("timeout"));
-      }, 30000);
+      const timer = ["run.start", "system.shutdown"].includes(method)
+        ? undefined
+        : setTimeout(() => {
+            pending.delete(id);
+            reject(Error("timeout"));
+          }, 30000);
       pending.set(id, {
         resolve: (v) => {
           clearTimeout(timer);

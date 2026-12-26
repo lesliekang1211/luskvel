@@ -16,6 +16,8 @@ var workspaceDirs = []string{"assets", "staging"}
 const registeredTables = "archives assets attachments bin blocks checkpoints documents edges fragments goose_db_version notebooks parts preferences workspace"
 
 func (s *Store) Snapshot(ctx context.Context, dir string) error {
+	s.runAssets.Lock()
+	defer s.runAssets.Unlock()
 	// Called on the serialized writer. Immutable blobs stay pinned through GC.
 	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {
 		return err
@@ -56,14 +58,18 @@ func VerifySnapshot(ctx context.Context, dir string) ([]string, error) {
 	if e != nil {
 		return nil, e
 	}
-	if strings.Join(tables, " ") != registeredTables {
+	version := schemaVersion
+	registered := strings.Replace(registeredTables, "preferences workspace", "preferences run_heads runs workspace", 1)
+	if strings.Join(tables, " ") == registeredTables {
+		version = 3
+	} else if strings.Join(tables, " ") != registered {
 		return nil, ErrInvalid
 	}
 	var ok bool
 	if e = db.QueryRowContext(ctx, `SELECT (SELECT max(version_id) FROM goose_db_version)=? AND (SELECT count(*) FROM workspace)=1
  AND NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check) AND (SELECT integrity_check FROM pragma_integrity_check)='ok'
  AND NOT EXISTS(SELECT 1 FROM parts p JOIN fragments f ON p.hash=f.hash WHERE p.block<>json_extract(f.payload,'$.Block.id'))
- AND NOT EXISTS(SELECT json_extract(j.value,'$.Hash') FROM fragments f,json_each(f.payload,'$.Files') j WHERE j.type='object' EXCEPT SELECT hash FROM assets)`, schemaVersion).Scan(&ok); e != nil {
+ AND NOT EXISTS(SELECT json_extract(j.value,'$.Hash') FROM fragments f,json_each(f.payload,'$.Files') j WHERE j.type='object' EXCEPT SELECT hash FROM assets)`, version).Scan(&ok); e != nil {
 		return nil, e
 	}
 	if !ok {
