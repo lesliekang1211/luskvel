@@ -113,6 +113,19 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err = decode(r, &x); err == nil {
 			result, err = s.Exchange(ctx, x)
 		}
+	case "/api/v1/part", "/api/v1/confirm", "/api/v1/complete":
+		if r.Method != "POST" {
+			w.WriteHeader(405)
+			return
+		}
+		var p Part
+		if err = decode(r, &p); err == nil {
+			if r.URL.Path == "/api/v1/complete" {
+				err = s.Complete(ctx, device(r), p.Upload)
+			} else {
+				result, err = s.Part(ctx, device(r), p, r.URL.Path == "/api/v1/confirm")
+			}
+		}
 	case "/api/v1/commit":
 		if r.Method != "POST" {
 			w.WriteHeader(405)

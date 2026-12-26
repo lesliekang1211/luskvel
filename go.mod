@@ -3,6 +3,7 @@ module luskvel
 go 1.27.5
 
 require (
+	github.com/aws/aws-sdk-go-v2 v1.51.2
 	github.com/google/uuid v1.6.0
 	github.com/lib/pq v1.12.3
 	github.com/pquerna/otp v1.5.0
@@ -14,6 +15,7 @@ require (
 )
 
 require (
+	github.com/aws/smithy-go v1.32.0 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect

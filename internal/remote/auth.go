@@ -64,6 +64,7 @@ func (a Account) verify(password, otp string, t time.Time, o *owner) bool {
 }
 
 type Server struct {
+	Bucket Bucket
 	Store
 	Account Account
 	Origin  string

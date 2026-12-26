@@ -20,6 +20,8 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		"CREATE TABLE IF NOT EXISTS p7_state (name TEXT PRIMARY KEY, body TEXT NOT NULL)",
 		"INSERT INTO p7_state(name,body) VALUES('owner','{}') ON CONFLICT(name) DO NOTHING",
 		"CREATE TABLE IF NOT EXISTS p7_objects (id TEXT PRIMARY KEY, rev BIGINT NOT NULL, payload TEXT NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS p7_uploads(id TEXT PRIMARY KEY,doc TEXT NOT NULL,version BIGINT NOT NULL,epoch BIGINT NOT NULL,parts INTEGER NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS p7_parts(path TEXT PRIMARY KEY,upload TEXT NOT NULL,body TEXT NOT NULL,done INTEGER NOT NULL,expires BIGINT NOT NULL)",
 		"CREATE TABLE IF NOT EXISTS p7_receipts (id TEXT PRIMARY KEY, digest TEXT NOT NULL, seq BIGINT NOT NULL)",
 	} {
 		if _, err := db.ExecContext(ctx, q); err != nil {

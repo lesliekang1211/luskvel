@@ -26,7 +26,7 @@ var configured = sync.OnceValue(func() http.Handler {
 	}
 	db.SetMaxOpenConns(4)
 	db.SetConnMaxIdleTime(time.Minute)
-	return remote.Server{Store: remote.Store{DB: db}, Origin: origin, Now: time.Now, Account: remote.Account{PasswordHash: os.Getenv("LUSKVEL_LOGIN_HASH"), Seed: os.Getenv("LUSKVEL_TOTP_SEED"), Recovery: strings.Fields(os.Getenv("LUSKVEL_RECOVERY_DIGESTS"))}}
+	return remote.Server{Bucket: remote.EnvironmentBucket(), Store: remote.Store{DB: db}, Origin: origin, Now: time.Now, Account: remote.Account{PasswordHash: os.Getenv("LUSKVEL_LOGIN_HASH"), Seed: os.Getenv("LUSKVEL_TOTP_SEED"), Recovery: strings.Fields(os.Getenv("LUSKVEL_RECOVERY_DIGESTS"))}}
 })
 
 func dispatch(w http.ResponseWriter, r *http.Request) bool {
