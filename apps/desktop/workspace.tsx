@@ -529,14 +529,19 @@ export function Workspace({
   const [page, selectPage] = useState<Page>("tree");
   const [host, mount] = useState<HTMLElement | null>(null);
   function visit(next: Page) {
+    if (host?.querySelector('[data-dirty="true"]')) {
+      m.report("请先保存集合编辑或取消编辑");
+      return false;
+    }
     if (host?.querySelector('[data-guarded="true"]')) {
       m.report("请等待操作完成，如有恢复密钥请先确认保存");
-      return;
+      return false;
     }
     focus(false);
     hide(false);
     if (narrow) inspect(false);
     selectPage(next);
+    return true;
   }
   useLayoutEffect(() => {
     if (page !== "tree") host?.focus();
@@ -553,7 +558,7 @@ export function Workspace({
     if (compact) hide(true);
   }
   function open(id: string) {
-    visit("tree");
+    if (!visit("tree")) return;
     filterTree("");
     find(false);
     dismiss();
@@ -631,6 +636,12 @@ export function Workspace({
     };
     const key = (e: KeyboardEvent) => {
       if (e.isComposing || search || m.locked || m.draining) return;
+      if (
+        page === "datasets" &&
+        e.ctrlKey &&
+        ["t", "w"].includes(e.key.toLowerCase())
+      )
+        return;
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "t") {
         e.preventDefault();
         restoreTab();
@@ -770,8 +781,12 @@ export function Workspace({
               id="datasets"
               size={19}
               aria-pressed={page === "datasets"}
-              onClick={() => void m.structure(async () => visit("datasets"))}
-            />{" "}
+              onClick={() =>
+                void m.structure(async () => {
+                  visit("datasets");
+                })
+              }
+            />
             <Timeline m={m} />
             <Backups m={m} />
             <Action
@@ -780,7 +795,7 @@ export function Workspace({
               icon="focus"
               size={19}
               onClick={() => {
-                if (page === "datasets") visit("tree");
+                if (page === "datasets" && !visit("tree")) return;
                 if (!host?.querySelector('[data-guarded="true"]')) focus(true);
               }}
             />
@@ -789,7 +804,7 @@ export function Workspace({
         <div className="page-host" data-page={page} tabIndex={-1} ref={mount}>
           {page === "datasets" && (
             <Datasets m={m} close={() => visit("tree")} />
-          )}{" "}
+          )}
           {page === "graph" && (
             <Inspector
               m={m}

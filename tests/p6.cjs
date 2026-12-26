@@ -18,7 +18,7 @@ app.once("browser-window-created", (_, w) => {
   const click = (s) =>
     js("document.querySelector(" + JSON.stringify(s) + ").click()");
   async function wait(s) {
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 250; i++) {
       if (await js("!document.querySelector('.layout')?.inert&&!!(" + s + ")"))
         return;
       await sleep(65);
@@ -63,7 +63,14 @@ app.once("browser-window-created", (_, w) => {
               "!document.querySelector('dialog[open]')&&window.editorBefore===document.querySelector('.primary .ProseMirror')",
             ),
           );
-          if (page === "search") await shot("search");
+          if (["search", "library", "graph", "backup"].includes(page)) {
+            if (page === "backup")
+              await wait(
+                'document.querySelector(".backups")?.dataset.guarded==="false"',
+              );
+            await shot(page);
+          }
+
           if (page === "timeline") {
             w.setSize(820, 600);
             await click("#theme");
@@ -102,9 +109,17 @@ app.once("browser-window-created", (_, w) => {
             "&&!document.querySelector('.datasets fieldset').disabled",
         );
       await click("#datasets");
+      await wait("document.querySelector('.datasets')");
+      assert(await js("!document.querySelector('dialog[open]')"));
       if (init) {
         await wait("document.querySelector('.ds-create input')");
+        await type(".ds-create input", "未保存的试验");
+        await button("取消");
+        await wait("!document.querySelector('.ds-create')");
+        await click("[aria-label=新建集合]");
         await type(".ds-create input", "双缝干涉 · 探测器标定");
+        await click(".rail button");
+        assert(await js("!!document.querySelector('.ds-create')"));
         await button("创建集合");
         await rev(1);
         const field = async (name, kind, config, n) => {
@@ -217,6 +232,116 @@ app.once("browser-window-created", (_, w) => {
         );
         console.log("PASS reopened record links");
       }
+
+      if (init) {
+        await button("公开预览");
+        await click("[name=title]");
+        await click("[name^=record-]");
+        await button("生成静态预览");
+        const snapshot = await js(
+          "document.querySelector('[data-snapshot]').textContent",
+        );
+        assert.equal(snapshot, "记录名称一级亮纹");
+        assert(
+          !(await js(
+            "document.querySelector('.ds-config').textContent.includes('光与能量')",
+          )),
+        );
+        assert(
+          !(await js(
+            "document.querySelector('.datasets').innerText.includes('光与能量')",
+          )),
+        );
+        await shot("snapshot");
+        console.log(
+          "PASS public preview excludes hidden, unselected, linked and local data",
+        );
+      }
+      if (init) {
+        await button("关闭预览");
+        await button("一级亮纹");
+        await button("打开已保存的原文");
+        await wait("document.querySelector('.title.located')");
+      } else await button("返回文档");
+      await wait("document.querySelector('.page-host').dataset.page==='tree'");
+      const source = "flowchart LR; A[光源] --> B[双缝] --> C[探测器]";
+      const external = [];
+      wc.session.webRequest.onBeforeRequest(
+        { urls: ["http://*/*", "https://*/*"] },
+        (info, done) => {
+          external.push(info.url);
+          done({ cancel: true });
+        },
+      );
+      const imageReady = async () => {
+        await wait(
+          "document.querySelector('.primary .mermaid-output img')?.naturalWidth || document.querySelector('.primary .mermaid-output [role=alert]')",
+        );
+        assert(
+          await js(
+            "document.querySelector('.primary .mermaid-output img')?.naturalWidth",
+          ),
+          await js(
+            "document.querySelector('.primary .mermaid-output').innerText",
+          ),
+        );
+      };
+      if (init) {
+        await js("document.querySelector('.primary .ProseMirror').focus()");
+        await select("[aria-label=段落格式]", "Mermaid");
+        const replace = async (value) => {
+          await js(
+            "(()=>{const c=document.querySelector('.primary .ProseMirror pre');c.closest('.ProseMirror').focus();const t=c.firstChild??c;getSelection().setBaseAndExtent(t,0,t,t.textContent.length)})()",
+          );
+          await sleep(70);
+
+          await wc.insertText(value);
+          await wait(
+            "document.querySelector('.primary .ProseMirror pre').textContent===" +
+              JSON.stringify(value),
+          );
+        };
+        for (const bad of [
+          "flowchart LR A[",
+          "flowchart LR A --> B; click A callback",
+          "flowchart LR A[https://example.invalid/image.png]",
+        ]) {
+          await replace(bad);
+          await wait(
+            "document.querySelector('.primary .mermaid-output [role=alert]')",
+          );
+          assert.equal(
+            await js(
+              "document.querySelector('.primary .ProseMirror pre').textContent",
+            ),
+            bad,
+          );
+        }
+        await replace(source);
+        await imageReady();
+        await shot("diagram");
+        const file = path.join(suite, "chart.png");
+        wc.session.once("will-download", (_e, item) => item.setSavePath(file));
+        await click(".primary .mermaid-output a");
+        for (let n = 0; n < 80 && !fs.existsSync(file); n++) await sleep(50);
+        assert.equal(fs.readFileSync(file).subarray(1, 4).toString(), "PNG");
+        await click("#save");
+        await wait(
+          "document.querySelector('.status').textContent.includes('已保存')",
+        );
+      } else {
+        await imageReady();
+        assert.equal(
+          await js(
+            "document.querySelector('.primary .ProseMirror pre').textContent",
+          ),
+          source,
+        );
+      }
+      assert.deepEqual(external, []);
+      console.log(
+        "PASS isolated diagram, offline static PNG and durable source",
+      );
       assert.deepEqual(errors, []);
       w.close();
     } catch (e) {

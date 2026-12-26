@@ -175,7 +175,7 @@ export function SearchButton({ m }: { m: Model }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [m]);
+  }, [m, show]);
   return (
     <>
       <Action

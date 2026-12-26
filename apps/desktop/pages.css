@@ -60,3 +60,7 @@
     display: none;
   }
 }
+
+.page-host .backups select[aria-label="加密方式"] {
+  flex: 0 0 108px;
+}

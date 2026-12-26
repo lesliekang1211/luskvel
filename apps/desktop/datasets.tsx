@@ -1,3 +1,4 @@
+import { locate } from "./search";
 import { Views } from "./views";
 import { useEffect, useState } from "react";
 import {
@@ -168,7 +169,13 @@ function Details({
   row,
   options,
   files,
-}: { row: Row; options: Options; files: Asset[] } & Tools) {
+  jump,
+}: {
+  jump: (v: string) => void;
+  row: Row;
+  options: Options;
+  files: Asset[];
+} & Tools) {
   return (
     <form
       className="ds-details"
@@ -229,6 +236,18 @@ function Details({
         />
       </label>
       <div className="ds-line">
+        {data.Fields.filter((f) => f.Kind === "link" && row.Values[f.ID]).map(
+          (f) => (
+            <button
+              type="button"
+              key={f.ID}
+              disabled={!options.has(row.Values[f.ID])}
+              onClick={() => jump(row.Values[f.ID])}
+            >
+              打开已保存的{f.Name}
+            </button>
+          ),
+        )}
         <button className="ds-primary">保存记录</button>
         {row.Seq > 0 && (
           <>
@@ -263,6 +282,7 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
     [error, warn] = useState(""),
     [mode, edit] = useState<"new" | "field" | Row>(),
     [files, assets] = useState<Asset[]>([]);
+  const [dirty, changed] = useState(false);
   const [undo, stack] = useState<number[]>([]);
   const api = window.notes.dataset;
   async function run(
@@ -285,6 +305,7 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
       }
       const data = result.Data!;
       set(data);
+      changed(false);
       versions(result.History);
       edit(undefined);
       stack(
@@ -331,7 +352,18 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
     return f.Kind === "bool" ? (v === "true" ? "是" : "否") : v;
   };
   return (
-    <div className="datasets" data-guarded={busy} data-rev={d?.Rev}>
+    <div
+      className="datasets"
+      data-dirty={dirty}
+      onChangeCapture={(e) => {
+        if (
+          (e.target as Element).closest(".ds-details,.ds-create,form.ds-form")
+        )
+          changed(true);
+      }}
+      data-guarded={busy}
+      data-rev={d?.Rev}
+    >
       <aside>
         <div className="ds-line">
           <Icon name="dataset" />
@@ -340,14 +372,14 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
             className="end"
             icon="plus"
             label="新建集合"
-            disabled={busy}
+            disabled={busy || dirty}
             onClick={() => edit("new")}
           />
         </div>
         {list.map((x) => (
           <button
             key={x.ID}
-            disabled={busy}
+            disabled={busy || dirty}
             aria-current={x.ID === d?.ID}
             onClick={() => run("get", x)}
           >
@@ -355,14 +387,18 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
             {x.Name}
           </button>
         ))}
-        <button onClick={close} disabled={busy}>
+        <button onClick={close} disabled={busy || dirty}>
           <Icon name="book" />
           返回文档
         </button>
       </aside>
       <div className="ds-content" aria-label="集合工作区">
         {error && <p role="alert">{error}</p>}
+        {dirty && <small>编辑中 · 请保存或取消后切换页面</small>}
         <fieldset disabled={busy}>
+          {!d && !busy && !mode && (
+            <button onClick={() => edit("new")}>新建集合</button>
+          )}
           {mode === "new" && (
             <form
               className="ds-create"
@@ -390,11 +426,16 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
               </label>
               <div className="ds-line">
                 <button className="ds-primary">创建集合</button>
-                {d && (
-                  <button type="button" onClick={() => edit(undefined)}>
-                    取消
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    changed(false);
+                    edit(undefined);
+                    warn("");
+                  }}
+                >
+                  取消
+                </button>
               </div>
             </form>
           )}
@@ -407,13 +448,14 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
                 </small>
                 <button
                   className="end"
-                  disabled={!undo.length}
+                  disabled={dirty || !undo.length}
                   onClick={() => run("restore", d, undo[0], true)}
                 >
                   撤销更改
                 </button>
                 <select
                   aria-label="集合历史"
+                  disabled={dirty}
                   value=""
                   onChange={(e) => run("restore", d, +e.target.value)}
                 >
@@ -430,7 +472,13 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
               <div className="ds-line">
                 <h1>{d.Name}</h1>
                 {mode ? (
-                  <button className="end" onClick={() => edit(undefined)}>
+                  <button
+                    className="end"
+                    onClick={() => {
+                      changed(false);
+                      edit(undefined);
+                    }}
+                  >
                     取消编辑
                   </button>
                 ) : (
@@ -462,6 +510,23 @@ export function Datasets({ m, close }: { m: Model; close: () => void }) {
               {typeof mode === "object" && (
                 <Details
                   data={d}
+                  jump={(value) => {
+                    if (dirty) {
+                      warn("请先保存记录或取消编辑");
+                      return;
+                    }
+                    const [kind, id] = value.split(":");
+                    if (kind === "row") {
+                      edit(d.Rows.find((x) => x.ID === id));
+                      return;
+                    }
+                    close();
+                    void locate(
+                      m,
+                      kind === "doc" ? id : m.doc.id,
+                      kind === "block" ? id : "",
+                    );
+                  }}
                   row={mode}
                   key={mode.ID}
                   save={save}

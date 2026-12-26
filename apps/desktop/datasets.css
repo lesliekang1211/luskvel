@@ -215,3 +215,9 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+.datasets:has([data-snapshot]) aside,
+.ds-content fieldset:has([data-snapshot]) > .ds-line,
+.ds-content:has([data-snapshot]) .view-tabs {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { Snapshot } from "./snapshot";
 import { useState } from "react";
 import {
   kinds,
@@ -103,14 +104,24 @@ export function Views({ data: d, edit, save, format }: Props) {
         <button onClick={() => toggle(panel === "add" ? "" : "add")}>
           ＋ 视图
         </button>
+        <button className="end" onClick={() => toggle("snapshot")}>
+          公开预览
+        </button>
         <button
-          className="end"
           aria-expanded={panel === "settings"}
           onClick={() => toggle(panel === "settings" ? "" : "settings")}
         >
           筛选与视图设置
         </button>
       </div>
+      {panel === "snapshot" && (
+        <Snapshot
+          key={d.Rev}
+          rows={rows}
+          fields={fields}
+          close={() => toggle("")}
+        />
+      )}
       {panel === "add" && (
         <form
           className="ds-line"
@@ -223,123 +234,137 @@ export function Views({ data: d, edit, save, format }: Props) {
           </div>
         </form>
       )}
-      {v.Query && (
-        <div className="ds-line">
-          <small>
-            {filter?.Name ?? "记录名称"} 包含「{v.Query}」 · {rows.length} 条
-          </small>
-          <button
-            onClick={() =>
-              change(d.Views.map((x) => (x === v ? { ...v, Query: "" } : x)))
-            }
-          >
-            清除筛选
-          </button>
-        </div>
-      )}
-      {board && group ? (
-        <div className="ds-board">
-          {[...lanes].map(([lane, items]) => (
-            <section
-              key={lane}
-              data-lane={lane}
-              className={lane === target ? "drop" : ""}
-              onDragOver={(e) => {
-                if (
-                  e.dataTransfer.types.includes("application/x-luskvel-row")
-                ) {
-                  e.preventDefault();
-                  over(lane);
+      {panel !== "snapshot" && (
+        <>
+          {" "}
+          {v.Query && (
+            <div className="ds-line">
+              <small>
+                {filter?.Name ?? "记录名称"} 包含「{v.Query}」 · {rows.length}{" "}
+                条
+              </small>
+              <button
+                onClick={() =>
+                  change(
+                    d.Views.map((x) => (x === v ? { ...v, Query: "" } : x)),
+                  )
                 }
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node))
-                  over(undefined);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                over(undefined);
-                move(e.dataTransfer.getData("application/x-luskvel-row"), lane);
-              }}
-            >
-              <h3>
-                {lane || "未设置"} <small>{items.length}</small>
-              </h3>
-              {items.map((r) => (
-                <button
-                  className="ds-card"
-                  key={r.ID}
-                  draggable
-                  onClick={() => edit(r)}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData("application/x-luskvel-row", r.ID);
-                    e.dataTransfer.effectAllowed = "move";
+              >
+                清除筛选
+              </button>
+            </div>
+          )}
+          {board && group ? (
+            <div className="ds-board">
+              {[...lanes].map(([lane, items]) => (
+                <section
+                  key={lane}
+                  data-lane={lane}
+                  className={lane === target ? "drop" : ""}
+                  onDragOver={(e) => {
+                    if (
+                      e.dataTransfer.types.includes("application/x-luskvel-row")
+                    ) {
+                      e.preventDefault();
+                      over(lane);
+                    }
                   }}
-                  onDragEnd={() => over(undefined)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node))
+                      over(undefined);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    over(undefined);
+                    move(
+                      e.dataTransfer.getData("application/x-luskvel-row"),
+                      lane,
+                    );
+                  }}
                 >
-                  <strong>{r.Title}</strong>
-                  {fields
-                    .filter((f) => f !== group)
-                    .map((f) => (
-                      <span key={f.ID}>
-                        <small>{f.Name}</small> {format(r, f)}
-                      </span>
-                    ))}
-                </button>
+                  <h3>
+                    {lane || "未设置"} <small>{items.length}</small>
+                  </h3>
+                  {items.map((r) => (
+                    <button
+                      className="ds-card"
+                      key={r.ID}
+                      draggable
+                      onClick={() => edit(r)}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(
+                          "application/x-luskvel-row",
+                          r.ID,
+                        );
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => over(undefined)}
+                    >
+                      <strong>{r.Title}</strong>
+                      {fields
+                        .filter((f) => f !== group)
+                        .map((f) => (
+                          <span key={f.ID}>
+                            <small>{f.Name}</small> {format(r, f)}
+                          </span>
+                        ))}
+                    </button>
+                  ))}
+                </section>
               ))}
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="ds-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>记录名称</th>
-                {fields.map((f) => (
-                  <th key={f.ID} title={f.Config}>
-                    {f.Name}
-                    {kinds[f.Kind] !== f.Name && (
-                      <small>　{kinds[f.Kind]}</small>
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {[...lanes].map(([lane, items]) => (
-              <tbody key={lane}>
-                {group && (
+            </div>
+          ) : (
+            <div className="ds-scroll">
+              <table>
+                <thead>
                   <tr>
-                    <th colSpan={fields.length + 1}>
-                      {lane || "未设置"} · {items.length}
-                    </th>
-                  </tr>
-                )}
-                {items.map((r) => (
-                  <tr key={r.ID}>
-                    <td>
-                      <button onClick={() => edit(r)}>{r.Title}</button>
-                    </td>
+                    <th>记录名称</th>
                     {fields.map((f) => (
-                      <td key={f.ID}>{format(r, f)}</td>
+                      <th key={f.ID} title={f.Config}>
+                        {f.Name}
+                        {kinds[f.Kind] !== f.Name && (
+                          <small>　{kinds[f.Kind]}</small>
+                        )}
+                      </th>
                     ))}
                   </tr>
+                </thead>
+                {[...lanes].map(([lane, items]) => (
+                  <tbody key={lane}>
+                    {group && (
+                      <tr>
+                        <th colSpan={fields.length + 1}>
+                          {lane || "未设置"} · {items.length}
+                        </th>
+                      </tr>
+                    )}
+                    {items.map((r) => (
+                      <tr key={r.ID}>
+                        <td>
+                          <button onClick={() => edit(r)}>{r.Title}</button>
+                        </td>
+                        {fields.map((f) => (
+                          <td key={f.ID}>{format(r, f)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
                 ))}
-              </tbody>
-            ))}
-            <tfoot>
-              <tr>
-                <td>{rows.length} 条记录</td>
-                {fields.map((f) => (
-                  <td key={f.ID}>
-                    {["number", "formula"].includes(f.Kind) &&
-                      stats(rows, d.Fields, f)}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                <tfoot>
+                  <tr>
+                    <td>{rows.length} 条记录</td>
+                    {fields.map((f) => (
+                      <td key={f.ID}>
+                        {["number", "formula"].includes(f.Kind) &&
+                          stats(rows, d.Fields, f)}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </>
   );
