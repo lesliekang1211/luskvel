@@ -11,3 +11,10 @@ P6 合并到 main 的提交为 cca7201。P7 仅使用本机合成数据，不发
 - [ ] 实际系统浏览器授权与接替主机、远程 PostgreSQL 迁移与并发、函数冷启动、域名和大陆直连、生产和预览凭据隔离、云端对象存储及费用均待实测。未部署任何真实服务。
 
 参考 [原生应用回环授权](https://www.rfc-editor.org/rfc/rfc8252.html)、[PKCE](https://www.rfc-editor.org/rfc/rfc7636.html) 和 [OWASP 口令存储](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)。
+
+## P7.2 · 策略与队列
+
+- [x] go vet ./...、go test ./... -count=1。TestPolicyMoves 从真实 SQLite 工作库读取文档、块与关联，验证继承和覆盖，四种范围移动与逆向移动，拒绝合成敏感内容。未配置的根文档默认不上传。查询条件、附件哈希、执行环境及本地引用目标不进入投影。集合先按所属文档做增量。
+- [x] TestDurable 使用 HTTPS、临时队列数据库和服务端事务。丢回执后重开队列查证，测试重复、换载荷、乱序、离线撤权和墓碑。TestFence 验证取消后迟到的旧操作被拒，批次内一个版本冲突时整体回滚。TestCompare 覆盖共同基线、单侧更新、两侧变化、缺失和远端独有。代次不同、旧库缺文档或基线不符时阻止发送。
+- Windows 命令入口 go run ./apps/sync -config 本机策略文件。JSON 字段 Root、Device、Vault、Workspace、Rules 分别指定关闭桌面后的工作库目录、绑定文件、密钥信封文件、工作库 ID 和以文档 ID 为键的布尔授权表。首次用 -init-key 指定新离线恢复文件，独立主密码在终端输入。设备和恢复文件必须分别安全存放，均不得提交。默认只预览和暂存，-send 还需确认。仅检查了命令帮助与分模块集成，尚未实际连接部署环境。
+- [ ] 桌面常驻调度、保存同事务入队、跨窗口恢复对比与冲突另存、任务状态栏、退避、Python 输出、超大批次切分与实机交接待完成。单次提交当前限 3 MiB 请求体。仅本地切换通过下一次显式同步提交清理，不代表云备份已过期。

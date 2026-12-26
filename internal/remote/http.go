@@ -51,7 +51,11 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	limit := int64(16384)
+	if r.URL.Path == "/api/v1/commit" {
+		limit = 3 << 20
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	var result any
 	var err error
 	switch r.URL.Path {
@@ -108,6 +112,27 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var x Exchange
 		if err = decode(r, &x); err == nil {
 			result, err = s.Exchange(ctx, x)
+		}
+	case "/api/v1/commit":
+		if r.Method != "POST" {
+			w.WriteHeader(405)
+			return
+		}
+		var b Batch
+		if err = decode(r, &b); err == nil {
+			result, err = s.Commit(ctx, device(r), b)
+		}
+	case "/api/v1/receipt":
+		if r.Method != "POST" {
+			w.WriteHeader(405)
+			return
+		}
+		var query struct {
+			Op     string
+			Cancel bool
+		}
+		if err = decode(r, &query); err == nil {
+			result, err = s.Status(ctx, device(r), query.Op, query.Cancel)
 		}
 	case "/api/v1/login":
 		if r.Method != "POST" || r.Header.Get("Origin") != s.Origin {
