@@ -147,6 +147,24 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err = decode(r, &query); err == nil {
 			result, err = s.Status(ctx, device(r), query.Op, query.Cancel)
 		}
+	case "/api/v1/read":
+		if r.Method != "POST" {
+			w.WriteHeader(405)
+			return
+		}
+		var read ReadRequest
+		if err = decode(r, &read); err == nil {
+			result, err = s.readPrivate(r, read)
+		}
+	case "/api/v1/trust":
+		if r.Method != "POST" {
+			w.WriteHeader(405)
+			return
+		}
+		var req struct{ Op, Trust string }
+		if err = decode(r, &req); err == nil {
+			result, err = s.trustBrowser(r, req.Op, req.Trust)
+		}
 	case "/api/v1/login":
 		if r.Method != "POST" || r.Header.Get("Origin") != s.Origin {
 			w.WriteHeader(403)

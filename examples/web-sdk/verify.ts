@@ -1,3 +1,4 @@
+import { verifyPrivate } from "./private";
 import {
   unlock,
   device,
@@ -14,6 +15,7 @@ function check(ok: unknown) {
   if (!ok) throw Error("verification failed");
 }
 async function verify() {
+  await verifyPrivate(location.hash === "#reload");
   const { packet, testRecovery, plainBytes } = window.fixture;
   const term = "唯一短语损失函数";
   const json = JSON.stringify(packet);
@@ -34,7 +36,7 @@ async function verify() {
     check(search(term)[0].Block === 23457);
     await device("forget");
     check(!(await device("load")));
-    return "PASS trusted reload and forget";
+    return "PASS trusted reload and forget, P7 incremental refresh, scoped removal, lock, rekey, offline and revoke";
   }
   let attempts = 0;
   await loadPacket(async () => {

@@ -78,6 +78,9 @@ func (s Server) Commit(ctx context.Context, c Credentials, b Batch) (Receipt, er
 				return ErrInvalid
 			}
 			seen[m.ID] = true
+			if m.ID == Digest("vault/v1") {
+				o.Trusted = nil
+			}
 			var rev int64
 			e = tx.QueryRowContext(ctx, "SELECT rev FROM p7_objects WHERE id=$1", m.ID).Scan(&rev)
 			if e != nil && !errors.Is(e, sql.ErrNoRows) {

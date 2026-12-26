@@ -113,6 +113,13 @@ func (q Queue) plan(j journal, objects map[string][]byte) (Plan, *Pending, error
 		m := remote.Mutation{ID: id, Base: old.Version, Delete: !ok}
 		if ok {
 			b, e := q.Key.Encrypt(Label(id, old.Version+1), data)
+			if id == remote.Digest("vault/v1") {
+				var wrapper envelope.Packet
+				if json.Unmarshal(data, &wrapper) != nil || wrapper.Purpose != envelope.Vault || len(wrapper.Salt) != 16 || len(wrapper.Recovery) != 60 || len(wrapper.Password) != 60 || len(wrapper.Data) != 60 {
+					return report, nil, remote.ErrInvalid
+				}
+				b, e = json.Marshal(wrapper)
+			}
 			if e != nil {
 				return report, nil, e
 			}

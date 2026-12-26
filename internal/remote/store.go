@@ -33,6 +33,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 
 type Store struct{ DB *sql.DB }
 type owner struct {
+	Trusted                                                                                   map[string]int64
 	Epoch, Step, Failures, Retry, SessionExpiry, CodeExpiry, AccessExpiry, RefreshExpiry, Seq int64
 	Session, CSRF, Code, Challenge, Callback, Access, Refresh                                 string
 	Spent                                                                                     map[string]bool

@@ -151,7 +151,7 @@ func run(config, recovery string, send bool) error {
 		fmt.Println("敏感内容，已暂停", p.Blocked)
 		return syncclient.ErrSecrets
 	}
-	objects, e := syncclient.Project(p)
+	objects, e := syncclient.Indexed(p, packet)
 	if e != nil {
 		return e
 	}
@@ -161,9 +161,10 @@ func run(config, recovery string, send bool) error {
 	}
 	defer db.Close()
 	q := syncclient.Queue{DB: db, Device: creds, Key: key}
-	known := map[string]bool{}
+	known := map[string]bool{remote.Digest("vault/v1"): true, remote.Digest("manifest/v1"): true}
 	for id := range ids {
 		known[remote.Digest("note/"+id)] = true
+		known[remote.Digest("index/"+id)] = true
 	}
 	if e = q.CheckKnown(ctx, known); e != nil {
 		return e

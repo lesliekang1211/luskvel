@@ -160,6 +160,7 @@ func (s Server) Exchange(ctx context.Context, r Exchange) (Credentials, error) {
 			}
 			o.Code = ""
 			o.Epoch++
+			o.Trusted = nil
 		}
 		c = Credentials{Token(), Token(), o.Epoch, now + 600}
 		o.Access = Digest(c.Access)

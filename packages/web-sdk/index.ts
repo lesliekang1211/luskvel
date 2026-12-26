@@ -1,65 +1,6 @@
-export type Packet = {
-  Purpose: string;
-  Salt: string;
-  Password: string;
-  Recovery: string;
-  Data: string;
-};
-type Row = { Doc: number; Block: number; Text: string };
-const subtle = crypto.subtle;
-const utf8 = (s: string) => new TextEncoder().encode(s);
-const decode = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const aes = (raw: Uint8Array<ArrayBuffer>) =>
-  subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
-async function open(key: CryptoKey, data: string, label: string) {
-  const bytes = decode(data);
-  return subtle.decrypt(
-    {
-      name: "AES-GCM",
-      iv: bytes.subarray(0, 12),
-      additionalData: utf8("index/v1/" + label),
-    },
-    key,
-    bytes.subarray(12),
-  );
-}
-export async function unlock(
-  packet: Packet,
-  credential: { password: string } | { recovery: string },
-) {
-  if (packet.Purpose !== "index/v1") throw Error("format");
-  if ("recovery" in credential) {
-    return aes(
-      new Uint8Array(
-        await open(
-          await aes(decode(credential.recovery)),
-          packet.Recovery,
-          "recovery",
-        ),
-      ),
-    );
-  }
-  const base = await subtle.importKey(
-    "raw",
-    utf8(credential.password),
-    "PBKDF2",
-    false,
-    ["deriveKey"],
-  );
-  const key = await subtle.deriveKey(
-    {
-      name: "PBKDF2",
-      salt: decode(packet.Salt),
-      hash: "SHA-256",
-      iterations: 600000,
-    },
-    base,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["decrypt"],
-  );
-  return aes(new Uint8Array(await open(key, packet.Password, "password")));
-}
+import { open, type Row, type Packet } from "./packet";
+export { type Packet, unlock } from "./packet";
+export { PrivateIndex, sameOrigin, type IndexFrame } from "./private";
 export async function searchIndex(packet: Packet, key: CryptoKey) {
   if (packet.Purpose !== "index/v1") throw Error("format");
   const rows: Row[] = JSON.parse(

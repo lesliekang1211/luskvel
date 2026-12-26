@@ -29,7 +29,7 @@ func main() {
 	if e != nil {
 		panic(e)
 	}
-	if e = json.NewEncoder(os.Stdout).Encode(map[string]any{"packet": packet, "testRecovery": key, "plainBytes": len(raw)}); e != nil {
+	if e = json.NewEncoder(os.Stdout).Encode(map[string]any{"p7": frames(), "packet": packet, "testRecovery": key, "plainBytes": len(raw)}); e != nil {
 		panic(e)
 	}
 }

@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+func TestUnconfiguredRouting(t *testing.T) {
+	t.Setenv("LUSKVEL_DATABASE_URL", "")
+	for _, path := range []string{"/api/v1/read", "/oauth/authorize", "/api/health?p7=api/v1/read", "/api/health?p7=oauth/token"} {
+		r := httptest.NewRecorder()
+		Handler(r, httptest.NewRequest(http.MethodGet, path, nil))
+		if r.Code != http.StatusServiceUnavailable || r.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal(path, r.Code)
+		}
+	}
+}
+
 func TestHTTP(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(Handler))
 	defer srv.Close()
