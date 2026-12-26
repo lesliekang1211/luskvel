@@ -75,6 +75,84 @@ app.once("browser-window-created", (_, w) => {
         await click("#appearance [aria-label=浅色]");
         console.log("PASS rail page switching, no modal and stable editor");
       }
+
+      w.setSize(1280, 820);
+      const select = async (s, value) =>
+        js(
+          "(()=>{const el=document.querySelector(" +
+            JSON.stringify(s) +
+            ");el.value=" +
+            JSON.stringify(value) +
+            ";el.dispatchEvent(new Event('change',{bubbles:true}))})()",
+        );
+      const type = async (s, value) => {
+        await js("document.querySelector(" + JSON.stringify(s) + ").select()");
+        await wc.insertText(value);
+      };
+      const button = async (label) =>
+        js(
+          "Array.from(document.querySelectorAll('.datasets button')).find(x=>x.textContent.trim()===" +
+            JSON.stringify(label) +
+            ").click()",
+        );
+      const rev = (n) =>
+        wait(
+          "document.querySelector('.datasets')?.dataset.rev===" +
+            JSON.stringify(String(n)) +
+            "&&!document.querySelector('.datasets fieldset').disabled",
+        );
+      await click("#datasets");
+      if (init) {
+        await wait("document.querySelector('.ds-create input')");
+        await type(".ds-create input", "双缝干涉 · 探测器标定");
+        await button("创建集合");
+        await rev(1);
+        const field = async (name, kind, config, n) => {
+          await button("添加属性");
+          await type(".ds-form input", name);
+          await select(".ds-form select", kind);
+          if (config) await type("[name=config]", config);
+          await click(".ds-form .ds-primary");
+          await rev(n);
+        };
+        await field("修正值", "formula", "([读数] + 1) * 2", 2);
+        await field("原文", "link", "", 3);
+        for (const [i, title] of ["中心条纹", "一级亮纹"].entries()) {
+          await button("新建记录");
+          await type("[name=title]", title);
+          await type("[aria-label=读数]", String(i + 2));
+          await select("[aria-label=状态]", "待实验");
+          await select(
+            "[aria-label=原文]",
+            "doc:" + (await js("notes.tree()")).active,
+          );
+          await type("[name=detail]", "光强对照组");
+          await button("保存记录");
+          await rev(4 + i);
+        }
+        assert.match(
+          await js("document.querySelector('.datasets tfoot').innerText"),
+          /求和 14.*平均 7/,
+        );
+        await button("中心条纹");
+        await select("[aria-label=原文]", "");
+        await button("保存记录");
+        await rev(6);
+        assert.equal((await js("notes.tree()")).docs.length, 1);
+        await button("撤销更改");
+        await rev(7);
+        await shot("records");
+        console.log(
+          "PASS dataset fields, calculation, aggregate, link removal and undo",
+        );
+      } else {
+        await rev(7);
+        assert.match(
+          await js("document.querySelector('.datasets tbody').innerText"),
+          /文档 · 光与能量/,
+        );
+        console.log("PASS reopened record links");
+      }
       assert.deepEqual(errors, []);
       w.close();
     } catch (e) {

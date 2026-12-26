@@ -47,6 +47,9 @@ func TestOffline(t *testing.T) {
 	check(t, e)
 	_, e = s.Journal(ctx, workspace.JournalRequest{ID: id, Rev: read().Rev, Op: "removeBlock", Block: read().Blocks[1].ID})
 	check(t, e)
+	set := workspace.Dataset{ID: "f393867e-301d-4d0c-925b-971196a33c52", Name: "同步辐射", Owner: id, Fields: []workspace.Field{}, Rows: []workspace.Record{{ID: "f393867e-301d-4d0c-925b-971196a33c53", Title: "样品", Detail: "晶格", Values: map[string]string{}}}, Views: []workspace.View{}}
+	_, e = s.Dataset(ctx, "save", set, 0)
+	check(t, e)
 	snapshot := func() string {
 		dir := t.TempDir()
 		check(t, s.Snapshot(ctx, dir))
@@ -112,6 +115,11 @@ func TestOffline(t *testing.T) {
 		db, e := workspace.Open(ctx, filepath.Join(dest, "workspace"), "")
 		check(t, e)
 		defer db.Close()
+		saved, e := db.Dataset(ctx, "get", set, 0)
+		check(t, e)
+		if len(saved.Data.Rows) != 1 || saved.Data.Rows[0].Detail != "晶格" {
+			t.Fatal("lost dataset")
+		}
 		list, err := db.RunHistory(ctx, id, first, "list", "", 0)
 		check(t, err)
 		if len(list.Items) != 1 || !list.Items[0].Starred {

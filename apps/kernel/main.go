@@ -22,6 +22,8 @@ type request struct {
 	Params              struct {
 		Major, Format, MaxBytes int
 		workspace.Document
+		Dataset                   workspace.Dataset
+		Version                   int64
 		Item                      workspace.LibraryItem
 		Query                     workspace.Search
 		Target, Block, Code, Slot string
@@ -110,7 +112,7 @@ func main() {
 			if !ready {
 				r["error"] = failure(-32001, "version conflict")
 			} else {
-				r["result"] = object{"major": 2, "minor": 3, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "run.history", "run.read", "run.interrupt", "session.status", "session.restart", "run.event", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library"}}
+				r["result"] = object{"major": 2, "minor": 3, "format": 2, "maxBytes": transport.Max, "features": []string{"tree.list", "doc.create", "doc.open", "doc.apply", "doc.move", "block.move", "run.start", "run.history", "run.read", "run.interrupt", "session.status", "session.restart", "run.event", "doc.changed", "system.shutdown", "doc.read", "edge.list", "edge.add", "edge.remove", "embed.detach", "block.copy", "journal", "asset.attach", "asset.export", "backup.snapshot", "search.run", "search.cancel", "library", "dataset"}}
 			}
 		case !ready:
 			r["error"] = failure(-32002, "hello required")
@@ -158,6 +160,8 @@ func main() {
 			case "backup.snapshot":
 				e = k.store.Snapshot(ctx, p.Path)
 				r["result"] = true
+			case "dataset":
+				r["result"], e = k.store.Dataset(ctx, p.Op, p.Dataset, p.Version)
 			case "library":
 				var result workspace.LibraryResult
 				result, e = k.store.Library(ctx, p.Op, p.Item)

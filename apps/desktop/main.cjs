@@ -257,6 +257,7 @@ else
         }),
       );
       handle("search.cancel", z.object({}), z.literal(true));
+      require("./dataset.cjs")(handle);
       handle("doc.read", z.object({ id }), note);
       handle(
         "library",

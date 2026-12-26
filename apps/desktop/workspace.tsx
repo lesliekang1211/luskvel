@@ -1,3 +1,4 @@
+import { Datasets } from "./datasets";
 import { Pages, type Page } from "./pages";
 import "./pages.css";
 import { Environment } from "./environment";
@@ -529,7 +530,7 @@ export function Workspace({
   const [host, mount] = useState<HTMLElement | null>(null);
   function visit(next: Page) {
     if (host?.querySelector('[data-guarded="true"]')) {
-      m.report("请先完成备份操作并保存密钥");
+      m.report("请等待操作完成，如有恢复密钥请先确认保存");
       return;
     }
     focus(false);
@@ -642,7 +643,11 @@ export function Workspace({
         e.preventDefault();
         find(true);
       }
-      if (e.key === "F8" && !host?.querySelector('[data-guarded="true"]')) {
+      if (
+        e.key === "F8" &&
+        page !== "datasets" &&
+        !host?.querySelector('[data-guarded="true"]')
+      ) {
         e.preventDefault();
         focus((v) => !v);
       }
@@ -759,6 +764,14 @@ export function Workspace({
               aria-pressed={page === "graph"}
               onClick={() => visit("graph")}
             />
+            <Action
+              icon="dataset"
+              label="数据集合"
+              id="datasets"
+              size={19}
+              aria-pressed={page === "datasets"}
+              onClick={() => void m.structure(async () => visit("datasets"))}
+            />{" "}
             <Timeline m={m} />
             <Backups m={m} />
             <Action
@@ -767,12 +780,16 @@ export function Workspace({
               icon="focus"
               size={19}
               onClick={() => {
+                if (page === "datasets") visit("tree");
                 if (!host?.querySelector('[data-guarded="true"]')) focus(true);
               }}
             />
           </div>
         </Pages.Provider>
         <div className="page-host" data-page={page} tabIndex={-1} ref={mount}>
+          {page === "datasets" && (
+            <Datasets m={m} close={() => visit("tree")} />
+          )}{" "}
           {page === "graph" && (
             <Inspector
               m={m}

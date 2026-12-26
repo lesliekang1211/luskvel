@@ -15,6 +15,7 @@ type Move = { id: string; rev: number; target: string };
 declare global {
   interface Window {
     notes: {
+      dataset: import("./dataset").DatasetAPI;
       library: (
         op: string,
         item?: Partial<import("./library").Item>,
