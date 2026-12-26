@@ -53,7 +53,7 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	limit := int64(16384)
 	if r.URL.Path == "/api/v1/commit" {
-		limit = 3 << 20
+		limit = MaxCommitBytes
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	var result any

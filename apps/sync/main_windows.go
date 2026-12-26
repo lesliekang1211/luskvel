@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"golang.org/x/term"
+	"io"
 	"luskvel/internal/envelope"
 	"luskvel/internal/remote"
 	"luskvel/internal/syncclient"
@@ -33,10 +34,22 @@ func main() {
 	config := flag.String("config", "", "本机策略 JSON")
 	send := flag.Bool("send", false, "预览后确认本次传输")
 	initKey := flag.String("init-key", "", "首次创建凭据时指定新的离线恢复文件")
+	list := flag.String("list", "", "仅在本机列出指定工作库的文档 ID、层级与标题")
+	preview := flag.Bool("preview", false, "只读核对同步范围，不使用设备凭据，不入队")
 	flag.Parse()
-	if e := run(*config, *initKey, *send); e != nil {
+	var e error
+	if *list != "" || *preview {
+		if *send || *initKey != "" || *list != "" && (*preview || *config != "") {
+			e = invalid
+		} else {
+			e = inspect(context.Background(), *list, *config, os.Stdout)
+		}
+	} else {
+		e = run(*config, *initKey, *send)
+	}
+	if e != nil {
 		switch e {
-		case invalid, remote.ErrDenied, remote.ErrConflict, remote.ErrLimited, syncclient.ErrCompare, syncclient.ErrPreview, syncclient.ErrSecrets:
+		case invalid, workspace.ErrLocked, remote.ErrDenied, remote.ErrConflict, remote.ErrLimited, syncclient.ErrCompare, syncclient.ErrPreview, syncclient.ErrSecrets, syncclient.ErrOversize:
 			fmt.Fprintln(os.Stderr, e)
 		default:
 			fmt.Fprintln(os.Stderr, "同步未完成，请检查工作库、解锁材料、网络与服务配置")
@@ -118,7 +131,7 @@ func run(config, recovery string, send bool) error {
 	if json.Unmarshal(plain, &pair) != nil || json.Unmarshal(pair[0], &origin) != nil || json.Unmarshal(pair[1], &creds) != nil {
 		return invalid
 	}
-	s, e := workspace.Open(ctx, cfg.Root, "")
+	s, e := workspace.OpenForSync(ctx, cfg.Root)
 	if e != nil {
 		return e
 	}
@@ -128,28 +141,9 @@ func run(config, recovery string, send bool) error {
 		return e
 	}
 	fmt.Println("工作库", tree.Workspace, "目标", origin)
-	if cfg.Workspace != tree.Workspace {
-		return invalid
-	}
-	ids := map[string]bool{}
-	for _, d := range tree.Docs {
-		ids[d.ID] = true
-	}
-	for id := range cfg.Rules {
-		if !ids[id] {
-			return invalid
-		}
-	}
-	p, e := s.Project(ctx, cfg.Rules)
+	p, e := scope(ctx, s, tree, cfg, os.Stdout)
 	if e != nil {
 		return e
-	}
-	for id := range p.Notes {
-		fmt.Println("允许同步", id)
-	}
-	if len(p.Blocked) > 0 {
-		fmt.Println("敏感内容，已暂停", p.Blocked)
-		return syncclient.ErrSecrets
 	}
 	objects, e := syncclient.Indexed(p, packet)
 	if e != nil {
@@ -162,7 +156,8 @@ func run(config, recovery string, send bool) error {
 	defer db.Close()
 	q := syncclient.Queue{DB: db, Device: creds, Key: key}
 	known := map[string]bool{remote.Digest("vault/v1"): true, remote.Digest("manifest/v1"): true}
-	for id := range ids {
+	for _, d := range tree.Docs {
+		id := d.ID
 		known[remote.Digest("note/"+id)] = true
 		known[remote.Digest("index/"+id)] = true
 	}
@@ -217,4 +212,72 @@ func run(config, recovery string, send bool) error {
 	}
 	fmt.Println("远程已确认")
 	return nil
+}
+
+func inspect(ctx context.Context, root, config string, w io.Writer) error {
+	var cfg Config
+	listing := root != ""
+	if !listing {
+		raw, e := os.ReadFile(config)
+		if e != nil || json.Unmarshal(raw, &cfg) != nil || cfg.Rules == nil {
+			return invalid
+		}
+		root = cfg.Root
+	}
+	s, e := workspace.OpenForSync(ctx, root)
+	if e != nil {
+		return e
+	}
+	defer s.Close()
+	tree, e := s.Tree(ctx)
+	if e != nil {
+		return e
+	}
+	if listing {
+		return json.NewEncoder(w).Encode(tree)
+	}
+	_, e = scope(ctx, s, tree, cfg, w)
+	return e
+}
+
+func scope(ctx context.Context, s *workspace.Store, tree workspace.Tree, cfg Config, w io.Writer) (workspace.Projection, error) {
+	if cfg.Workspace != tree.Workspace || cfg.Rules == nil {
+		return workspace.Projection{}, invalid
+	}
+	ids := map[string]bool{}
+	for _, d := range tree.Docs {
+		ids[d.ID] = true
+	}
+	for id := range cfg.Rules {
+		if !ids[id] {
+			return workspace.Projection{}, invalid
+		}
+	}
+	p, e := s.Project(ctx, cfg.Rules)
+	if e != nil {
+		return workspace.Projection{}, e
+	}
+	blocked := map[string]bool{}
+	for _, id := range p.Blocked {
+		blocked[id] = true
+	}
+	for _, d := range tree.Docs {
+		status := "仅本地"
+		if blocked[d.ID] {
+			status = "敏感内容，已暂停"
+		} else if _, ok := p.Notes[d.ID]; ok {
+			status = "允许同步"
+		}
+		source := p.RuleSource[d.ID]
+		if source == "" {
+			source = "默认"
+		}
+		if _, e = fmt.Fprintf(w, "%s %s  规则来源 %s\n", status, d.ID, source); e != nil {
+			return workspace.Projection{}, e
+		}
+	}
+	if len(p.Blocked) > 0 {
+		return workspace.Projection{}, syncclient.ErrSecrets
+	}
+	return p, nil
 }

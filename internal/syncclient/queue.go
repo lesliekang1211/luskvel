@@ -45,6 +45,21 @@ type Transport interface {
 var ErrCompare = errors.New("restore comparison required")
 var ErrSecrets = errors.New("sensitive data excluded")
 var ErrPreview = errors.New("refresh preview before sending")
+var ErrOversize = errors.New("本次同步超出 3 MiB 或 5,000 项限制，未发送。请核对授权范围")
+
+func checkBatch(batch remote.Batch) error {
+	if len(batch.Changes) > remote.MaxMutations {
+		return ErrOversize
+	}
+	raw, e := json.Marshal(batch)
+	if e != nil {
+		return e
+	}
+	if len(raw) > remote.MaxCommitBytes {
+		return ErrOversize
+	}
+	return nil
+}
 
 func (q Queue) load(ctx context.Context) (journal, error) {
 	var j journal
@@ -152,6 +167,11 @@ func (q Queue) Stage(ctx context.Context, objects map[string][]byte) (Plan, erro
 		plan.Waiting = true
 		return plan, nil
 	}
+	if next != nil {
+		if e = checkBatch(next.Batch); e != nil {
+			return plan, e
+		}
+	}
 	j.Next = next
 	return plan, q.store(ctx, j)
 }
@@ -189,6 +209,9 @@ func (q Queue) Send(ctx context.Context, t Transport, current map[string][]byte)
 	if r.Seq == 0 {
 		if changed {
 			return ErrPreview
+		}
+		if e = checkBatch(n.Batch); e != nil {
+			return e
 		}
 		n.Attempted = true
 		if e = q.store(ctx, j); e != nil {

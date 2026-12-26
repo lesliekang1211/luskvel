@@ -80,13 +80,32 @@ func dsn(path string) string {
 // A dedicated connection holds an exclusive SQLite transaction until Close or process death.
 // The lock file stays in place, including after a crash.
 func Open(ctx context.Context, root, prototype string) (*Store, error) {
+	return openWorkspace(ctx, root, prototype, false)
+}
+
+// OpenForSync takes the same desktop writer lock but never migrates the
+// database, initializes notes or changes the state of past executions.
+func OpenForSync(ctx context.Context, root string) (*Store, error) {
+	return openWorkspace(ctx, root, "", true)
+}
+
+func openWorkspace(ctx context.Context, root, prototype string, readOnly bool) (*Store, error) {
 	dir, e := filepath.Abs(root)
 	if e != nil {
 		return nil, e
 	}
-	for _, sub := range workspaceDirs {
-		if e = os.MkdirAll(filepath.Join(dir, sub), 0700); e != nil {
-			return nil, e
+	if readOnly {
+		if root == "" {
+			return nil, ErrInvalid
+		}
+		if info, err := os.Stat(filepath.Join(dir, "workspace.db")); err != nil || !info.Mode().IsRegular() {
+			return nil, ErrInvalid
+		}
+	} else {
+		for _, sub := range workspaceDirs {
+			if e = os.MkdirAll(filepath.Join(dir, sub), 0700); e != nil {
+				return nil, e
+			}
 		}
 	}
 	s := &Store{root: dir}
@@ -107,11 +126,23 @@ func Open(ctx context.Context, root, prototype string) (*Store, error) {
 		}
 		return nil, e
 	}
-	s.db, e = sql.Open("sqlite", dsn(filepath.Join(dir, "workspace.db"))+"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)")
+	options := "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(3000)"
+	if readOnly {
+		options = "?mode=ro&_pragma=query_only(1)"
+	}
+	s.db, e = sql.Open("sqlite", dsn(filepath.Join(dir, "workspace.db"))+options)
 	if e != nil {
 		return nil, e
 	}
 	s.db.SetMaxOpenConns(1)
+	if readOnly {
+		var v int
+		if err := s.db.QueryRowContext(ctx, "SELECT max(version_id) FROM goose_db_version").Scan(&v); err != nil || v != schemaVersion {
+			return nil, ErrInvalid
+		}
+		ok = true
+		return s, nil
+	}
 	provider, e := goose.NewProvider(goose.DialectSQLite3, s.db, migration.FS)
 	if e != nil {
 		return nil, e

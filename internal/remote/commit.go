@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+const MaxCommitBytes = 3 << 20
+const MaxMutations = 5000
+
 type Mutation struct {
 	ID     string
 	Base   int64
@@ -53,7 +56,7 @@ func (s Server) Status(ctx context.Context, c Credentials, id string, cancel boo
 }
 func (s Server) Commit(ctx context.Context, c Credentials, b Batch) (Receipt, error) {
 	var r Receipt
-	if !opaque.MatchString(b.Op) || b.Epoch != c.Epoch || len(b.Changes) == 0 || len(b.Changes) > 5000 {
+	if !opaque.MatchString(b.Op) || b.Epoch != c.Epoch || len(b.Changes) == 0 || len(b.Changes) > MaxMutations {
 		return r, ErrInvalid
 	}
 	digest := b.Fingerprint()

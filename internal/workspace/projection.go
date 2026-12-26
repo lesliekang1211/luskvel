@@ -16,8 +16,9 @@ type PrivateNote struct {
 }
 type PrivateLink struct{ Block, Kind, Target string }
 type Projection struct {
-	Notes   map[string]PrivateNote
-	Blocked []string
+	Notes      map[string]PrivateNote
+	Blocked    []string
+	RuleSource map[string]string `json:"-"`
 }
 
 var sensitive = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|(?:token|password|secret|api[_-]?key)\s*["']?\s*[:=]|bearer\s+[a-z0-9._-]{10}|[a-z]:\\\\|file://|luskvel://|(?:sk-|ghp_)[a-z0-9_-]{16})`)
@@ -25,7 +26,7 @@ var sensitive = regexp.MustCompile(`(?i)(-----BEGIN [A-Z ]*PRIVATE KEY|(?:token|
 // Project evaluates one consistent snapshot. Missing rules inherit the closest
 // ancestor. An unconfigured root never grants permission.
 func (s *Store) Project(ctx context.Context, rules map[string]bool) (Projection, error) {
-	out := Projection{Notes: map[string]PrivateNote{}}
+	out := Projection{RuleSource: map[string]string{}, Notes: map[string]PrivateNote{}}
 	tx, e := s.db.BeginTx(ctx, nil)
 	if e != nil {
 		return out, e
@@ -55,6 +56,7 @@ func (s *Store) Project(ctx context.Context, rules map[string]bool) (Projection,
 			}
 			if yes, ok := rules[cur]; ok {
 				allowed[id] = yes
+				out.RuleSource[id] = cur
 				break
 			}
 		}

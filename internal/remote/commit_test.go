@@ -11,6 +11,29 @@ import (
 	"testing"
 )
 
+func TestOversizeBeforeSend(t *testing.T) {
+	ctx := t.Context()
+	db, e := sql.Open("sqlite", ":memory:")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	q := syncclient.Queue{DB: db, Device: remote.Credentials{Epoch: 1}, Key: envelope.Key{1}}
+	id := remote.Digest("synthetic")
+	// Base64, encryption and the JSON envelope push this over the wire limit.
+	if _, e = q.Stage(ctx, map[string][]byte{id: make([]byte, remote.MaxCommitBytes*3/4)}); e != syncclient.ErrOversize {
+		t.Fatal(e)
+	}
+	if e = q.Send(ctx, nil, nil); e != nil {
+		t.Fatal(e)
+	}
+	plan, e := q.Stage(ctx, map[string][]byte{id: []byte("small")})
+	if e != nil || plan.Waiting || plan.Upload != 1 {
+		t.Fatal(plan, e)
+	}
+}
+
 type outage struct {
 	syncclient.Client
 	lost bool

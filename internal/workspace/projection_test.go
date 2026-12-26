@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestSyncCannotWrite(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	s, e := Open(ctx, dir, "")
+	check(t, e)
+	check(t, s.Close())
+	ro, e := OpenForSync(ctx, dir)
+	check(t, e)
+	defer ro.Close()
+	if _, e = ro.db.ExecContext(ctx, "UPDATE documents SET title='write'"); e == nil {
+		t.Fatal("writable database")
+	}
+}
 func TestPolicyMoves(t *testing.T) {
 	ctx := t.Context()
 	s, e := Open(ctx, t.TempDir(), "")
